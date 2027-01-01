@@ -22,15 +22,11 @@ jobs:
         with:
           persist-credentials: false
       - uses: ./.github/actions/setup
-      - name: Install frontend dependencies
-        run: pnpm --dir frontend install --frozen-lockfile
-      - name: Build frontend
-        run: pnpm --dir frontend build
       - name: Test and vet Go
         run: |
           go test ./...
           go vet ./...
-          go test -race -run 'TestStopEntry|Test.*Notification' .
+          go test -race ./internal/launcher ./internal/desktop
       - name: Verify Windows x64 compilation
         env:
           GOOS: windows
@@ -38,4 +34,4 @@ jobs:
           CGO_ENABLED: '0'
         run: go build -o "$RUNNER_TEMP/scriptlauncher.exe" .
       - name: Check tracked build inputs remain unchanged
-        run: git diff --exit-code -- go.mod go.sum frontend/pnpm-lock.yaml frontend/dist/.gitkeep
+        run: git diff --exit-code -- go.mod go.sum

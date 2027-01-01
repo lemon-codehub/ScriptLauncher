@@ -1,32 +1,16 @@
 # Third-party notices
 
-Script Launcher uses open-source software. The project's MIT license does not
-replace the licenses of its dependencies or bundled third-party assets.
+The native desktop uses MyGo, Go, modernc.org/sqlite (BSD-3-Clause), and
+github.com/google/shlex (Apache-2.0). Windows resource generation uses
+github.com/tc-hib/winres. See go.mod and go.sum for module versions.
+The Lucide vector paths and Emoji picker data are derived from the
+versions in frontend/pnpm-lock.yaml by scripts/export-icons.cjs.
 
-Major dependencies include:
+## MyGo
 
-| Component | License | Source |
-| --- | --- | --- |
-| Wails | MIT | https://github.com/wailsapp/wails |
-| go-toast (Windows system notifications) | MIT OR Unlicense | https://git.sr.ht/~jackmordaunt/go-toast |
-| React | MIT | https://github.com/facebook/react |
-| Vite | MIT | https://github.com/vitejs/vite |
-| Tailwind CSS | MIT | https://github.com/tailwindlabs/tailwindcss |
-| Radix UI | MIT | https://github.com/radix-ui/primitives |
-| Zustand | MIT | https://github.com/pmndrs/zustand |
-| Lucide React | ISC | https://github.com/lucide-icons/lucide |
-| emoji-picker-react | MIT | https://github.com/ealush/emoji-picker-react |
-| modernc.org/sqlite | BSD-3-Clause | https://gitlab.com/cznic/sqlite |
+MIT License
 
-Exact dependency versions and transitive dependencies are recorded in `go.mod`,
-`go.sum`, `frontend/package.json`, and `frontend/pnpm-lock.yaml`. Refer to each
-dependency's own license and copyright notices when redistributing it.
-
-## go-toast
-
-Windows system notifications use go-toast under its MIT license.
-
-Copyright (c) 2023 Jack Mordaunt
+Copyright (c) 2026 MyGo contributors
 
 Permission is hereby granted, free of charge, to any person obtaining a copy
 of this software and associated documentation files (the "Software"), to deal
@@ -35,20 +19,55 @@ to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
 copies of the Software, and to permit persons to whom the Software is
 furnished to do so, subject to the following conditions:
 
-The above copyright notice and this permission notice shall be included in
-all copies or substantial portions of the Software.
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
 
 THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
 IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
 FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
 AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
 LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
-OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
-THE SOFTWARE.
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
 
-## Inter font
+## Lucide
 
-Copyright 2020 The Inter Project Authors (https://github.com/rsms/inter).
-The bundled Inter font is licensed under the SIL Open Font License 1.1.
-The complete license is preserved in `frontend/Inter Font License.txt` and
-included with the DMG and EXE distributions.
+ISC License
+
+Copyright (c) for portions of Lucide are held by Cole Bemis 2013-2022 as part of Feather (MIT). All other copyright (c) for Lucide are held by Lucide Contributors 2022.
+
+Permission to use, copy, modify, and/or distribute this software for any
+purpose with or without fee is hereby granted, provided that the above
+copyright notice and this permission notice appear in all copies.
+
+THE SOFTWARE IS PROVIDED "AS IS" AND THE AUTHOR DISCLAIMS ALL WARRANTIES
+WITH REGARD TO THIS SOFTWARE INCLUDING ALL IMPLIED WARRANTIES OF
+MERCHANTABILITY AND FITNESS. IN NO EVENT SHALL THE AUTHOR BE LIABLE FOR
+ANY SPECIAL, DIRECT, INDIRECT, OR CONSEQUENTIAL DAMAGES OR ANY DAMAGES
+WHATSOEVER RESULTING FROM LOSS OF USE, DATA OR PROFITS, WHETHER IN AN
+ACTION OF CONTRACT, NEGLIGENCE OR OTHER TORTIOUS ACTION, ARISING OUT OF
+OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
+
+## emoji-picker-react
+
+MIT License
+
+Copyright (c) 2022 ealush
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.

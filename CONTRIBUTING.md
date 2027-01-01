@@ -5,20 +5,18 @@
 ## 开始开发
 
 1. Fork 仓库并创建主题分支。
-2. 按 README 安装固定版本的 Wails CLI、Node.js 与 pnpm。
-3. 使用 `pnpm --dir frontend install --frozen-lockfile` 安装依赖。
-4. 使用独立的 `SCRIPT_LAUNCHER_DATA_DIR` 测试，避免影响日常使用的数据。
+2. 安装 go.mod 指定的 Go 工具链，执行 `go mod download`。
+3. 使用独立的 `SCRIPT_LAUNCHER_DATA_DIR` 测试，避免影响日常使用的数据。
 
 ## 提交前检查
 
 ```bash
 gofmt -w <修改过的Go文件>
-pnpm --dir frontend build
 go test ./...
 go vet ./...
 ```
 
-- 修改导出的 Go 接口或模型后，运行 `wails3 generate bindings -clean=true -ts -i` 并提交生成结果。
+- 核心服务不依赖 MyGo；跨线程的执行事件通过桌面适配层投递给窗口，避免在后台修改 UI 状态。
 - 修改脚本执行、终止行为或数据库结构时，请补充相应测试。
 - UI 变更请提供浅色/深色截图，并检查日志栏与较窄窗口布局。
 - 在 PR 中注明验证过的系统与架构；交叉编译通过不等于目标系统实机验证。

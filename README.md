@@ -14,9 +14,9 @@
 
 [产品介绍与下载](https://lemontree.one/script_launcher/) · [GitHub Releases](https://github.com/lemon-codehub/ScriptLauncher/releases) · [问题反馈](https://github.com/lemon-codehub/ScriptLauncher/issues)
 
-## 界面预览
+## MyGo 原生桌面预览
 
-![Script Launcher 界面：分组管理、脚本入口与实时执行日志](docs/images/script-launcher.png)
+![Script Launcher 界面：分组管理、脚本入口与实时执行日志](docs/images/mygo-desktop.png)
 
 ## 为什么做这个工具？
 
@@ -37,7 +37,7 @@
 - **配置与外观**：工作目录、启动参数、系统终端模式，以及浅色/深色/跟随系统主题。
 - **本地工具整合**：从入口菜单在文件管理器中打开对应位置。
 
-> `main` 分支可能包含尚未发版的功能，安装包功能以对应 Release 为准。
+> 当前分支使用 MyGo 原生绘制，已发布的旧版安装包仍可能是 Wails 版本。
 
 ## 下载与安装
 
@@ -49,7 +49,7 @@
 | macOS，Intel | amd64（即 x86_64） | DMG |
 | Windows 10 / 11，64 位 | amd64（即 x64） | EXE |
 
-macOS 打开 DMG 后，将 `Script Launcher.app` 拖入“应用程序”。Windows 直接运行 EXE；需要 Microsoft Edge WebView2 Runtime。
+macOS 打开 DMG 后，将 `Script Launcher.app` 拖入“应用程序”。本分支要求 macOS 13 或更高版本。Windows 直接运行 EXE，桌面界面无需 WebView2。
 
 当前自动构建的 macOS 包使用 ad-hoc 签名，未经 Apple 公证；Windows 包也没有 Authenticode 签名，系统可能显示安全提示。请核对下载来源和 SHA-256，只运行你信任的程序；不要全局关闭系统安全机制。
 
@@ -58,13 +58,13 @@ macOS 打开 DMG 后，将 `Script Launcher.app` 拖入“应用程序”。Wind
 1. 创建分组，例如“开发”“服务器”“日常工具”。
 2. 新增入口，选择脚本或程序，按需填写工作目录和参数。
 3. 点击卡片运行，在底部查看 stdout、stderr、退出码和耗时。
-4. 要结束后台任务，选择对应执行日志，点击右侧的 **终止**。
+4. 要结束后台任务，选择对应执行日志，点击右侧的 **停止运行**。
 
 ### 远程控制台
 
 1. 在桌面端编辑入口并开启「允许远程执行」。系统终端模式和 macOS `.app` 入口不支持此功能。
-2. 点击主窗口右上角的「远程控制台」图标，选择 Tailscale IPv4 地址、局域网 IPv4 地址，或同时选择两种。默认端口为 `8787`。
-3. 点击「开启控制台」。在可以访问该网络的手机或电脑上打开显示的 `http://IP:端口`，输入该地址的访问码，即可运行任务、查看日志和停止任务。
+2. 点击左下角的「远程控制台」，选择 Tailscale IPv4 地址、局域网 IPv4 地址，或同时选择两种。默认端口为 `8787`。
+3. 点击「开启远程控制台」。在可以访问该网络的手机或电脑上打开显示的 `http://IP:端口`，输入该地址的访问码，即可运行任务、查看日志和停止任务。
 
 控制台默认关闭，应用退出后需要重新开启。默认使用固定访问码，Tailscale 和局域网分别在首次开启时生成并保存在本机，重启后继续使用。关闭控制台后可切换到随机模式，每次开启都会生成新码。关闭控制台会撤销网页访问，已启动的任务可在桌面端停止。网页保留本次应用会话最近 24 次远程运行的记录，每次保留最近 64 KiB 输出。
 
@@ -92,57 +92,28 @@ launcher='/Applications/Script Launcher.app/Contents/MacOS/scriptlauncher'
 - 支持的 Unix 脚本优先使用 shebang；macOS 会补充用户交互式 Shell 的 PATH。
 - 未指定工作目录时，本地脚本使用脚本所在目录；PATH 命令继承应用工作目录。
 - **在终端中显示**：任务交给系统终端后即返回，此时“成功”只表示启动成功。后续输出和停止操作请在终端处理，应用内的“终止”不适用于此模式。
-- 系统通知仅在应用窗口不在前台时发送；macOS 首次启动会请求通知权限，可在系统设置中调整。系统终端模式启动成功不发送“任务完成”通知，手动终止也不发送成功/失败通知。macOS 通知需从带有应用标识并签名的 `.app` 中运行；直接执行裸二进制时仍可正常使用启动器和应用内提示。
+- 系统通知仅在应用窗口不在前台时发送；macOS 首次发送通知时会请求权限，可在系统设置中调整。系统终端模式启动成功不发送“任务完成”通知，手动终止也不发送成功/失败通知。macOS 通知需从带有应用标识并签名的 `.app` 中运行；直接执行裸二进制时仍可正常使用启动器和应用内提示。
 - macOS App 通过系统 `open` 启动，状态表示启动请求结果，不跟踪 GUI 应用的整个生命周期。
 - 后台终止针对当前进程组（Windows 为进程树）；自行脱离进程组或交给其他服务管理的任务不保证能被结束。
-- 前端每个入口保留最近约 200 KiB 日志文本；后端结果摘要保留最近 12 KiB。日志不是持久化审计记录。
+- 桌面按入口保留最近一次运行的约 64 KiB 输出，最多保留 32 个近期入口和仍在运行的任务；后端结果摘要保留最近 12 KiB。日志不是持久化审计记录。
 - 脚本拥有当前用户的权限，应用不提供脚本沙箱。请勿运行不可信的脚本或命令。
 
 ## 本地开发
 
-技术栈：Wails v3 · Go · SQLite · React · TypeScript · Vite · React Router · Tailwind CSS · Radix/shadcn 风格组件 · Lucide · Zustand。
-
-### 环境要求
-
-- Go 1.25+，具体版本参见 `go.mod`。
-- Node.js 24 LTS、pnpm 11.9.0。
-- Wails CLI **v3.0.0-alpha2.117**，与 `go.mod` 和前端运行时保持一致。
-- macOS 需要 Xcode Command Line Tools；Windows 需要 WebView2。
-- DMG 打包必须在 macOS 上执行；Windows EXE 可使用 Go 交叉编译，无需 Docker。
-- 当前发行目标仅为 macOS 与 Windows，不包含 Android、iOS 或 Docker 构建支持。保留的 Linux 原生构建模板需在同架构 Linux 主机上使用。
+桌面端使用 MyGo 原生 UI，执行服务、CLI、SQLite 和远程 HTTP 控制台共用 Go 代码。构建使用 Go 1.27.3，版本见 `go.mod`。不需要 Node、Wails CLI 或额外的前端构建步骤。macOS 打包需要 Xcode Command Line Tools；发版脚本还需 Python 3 和 shasum。
 
 ```bash
-git clone https://github.com/lemon-codehub/ScriptLauncher.git
-cd ScriptLauncher
-
-npm install --global pnpm@11.9.0
-go install github.com/wailsapp/wails/v3/cmd/wails3@v3.0.0-alpha2.117
-
-pnpm --dir frontend install --frozen-lockfile
-pnpm --dir frontend build
-wails3 dev
-```
-
-请将 Go 的 bin 目录加入 PATH。项目保留了嵌入资源占位文件，首次克隆可正常解析 Go 包；运行应用前仍需构建真实前端资源。Wails v3 仍为预发布版本，不建议单独将 CLI 更新到 `latest`。
-
-### 检查与构建
-
-```bash
-pnpm --dir frontend build
+go mod download
 go test ./...
 go vet ./...
-
-# 修改导出的 Go 服务或模型后，重新生成 TypeScript 绑定
-wails3 generate bindings -clean=true -ts -i
-
-# 构建本机程序
-wails3 task build
-
-# macOS .app 打包
-wails3 task darwin:package
+go build -o bin/scriptlauncher .
+# 使用隔离目录试用，不读写日常配置（macOS）
+SCRIPT_LAUNCHER_DATA_DIR="$(mktemp -d)" bin/scriptlauncher
 ```
 
-`frontend/bindings/` 为生成代码，不要手工修改。修改 Go 接口后应同时提交更新后的绑定。
+启动时不传参数打开原生窗口，带参数则走 CLI。桌面快捷键：Cmd/Ctrl + F 搜索，+ N 新增，+ R 刷新。窗口重新获得焦点也会刷新 CLI 添加的入口。已有 SQLite 数据库、图标格式和固定访问码兼容；旧 WebView 本地存储中的外观、排序、日志高度将使用新默认值，之后保存到 SQLite。
+
+原有 `frontend/` 仅作迁移参考和图标数据源，未打进桌面程序。图标源变化时才需要安装其中的锁定依赖，再运行 `node scripts/export-icons.cjs lucide` 和 `node scripts/export-icons.cjs emoji`，将标准输出分别保存到 `internal/desktop/assets/` 下的同名 TSV。远程页面独立嵌入，未开启监听时不对外提供服务。
 
 ## 本地发版
 
@@ -161,7 +132,7 @@ macOS 上可以一条命令打包三个发行架构：
 ./scripts/package-release.sh 0.0.3 --target windows --no-installer
 ```
 
-产物位于 `release/v0.0.3/`，应用包仅包含两个架构的 macOS DMG 与 Windows EXE，不生成 ZIP。另附许可证文件（DMG 内及发行目录）与用于校验应用文件的 `SHA256SUMS.txt`；再分发 EXE 时请一并提供许可证文件。脚本自动安装锁定的前端依赖、构建、测试并恢复临时修改的版本元数据。`--skip-tests` 仅跳过 Go 测试和静态检查，前端仍会构建。
+产物位于 `release/v0.0.3/`，应用包仅包含两个架构的 macOS DMG 与 Windows EXE，不生成 ZIP。另附许可证文件（DMG 内及发行目录）与用于校验应用文件的 `SHA256SUMS.txt`；再分发 EXE 时请一并提供许可证文件。脚本会运行测试、构建并恢复临时修改的版本元数据。`--skip-tests` 仅跳过 Go 测试和静态检查。
 
 本地额外安装 NSIS 后，可使用 `--installer` 生成 Windows 安装器；GitHub Actions 的 Windows 构建只生成独立 EXE，不依赖签名密钥或 NSIS。
 
@@ -176,7 +147,7 @@ shasum -a 256 -c SHA256SUMS.txt
 
 仓库包含两个工作流，第三方 Action 固定到提交 SHA：
 
-- **CI**：推送 `main` 或提交 PR 时，构建前端、运行 Go 测试和静态检查，并验证 Windows x64 交叉编译。
+- **CI**：推送 `main` 或提交 PR 时，运行 Go 测试、竞态检测和静态检查，并验证 Windows x64 交叉编译。
 - **Package Release**：在 macOS runner 上分别构建 Mac arm64、Mac x86_64、Windows x64；每个平台直接上传单个 DMG / EXE，使用 `archive: false`，下载时不再套 ZIP，也不再上传多平台合集。另提供 `SHA256SUMS.txt`，许可证文件保留在仓库及 GitHub Release 附件中。
 
 ### 手动打包
@@ -215,12 +186,12 @@ git push origin v0.0.3
 
 ```text
 .
-├── main.go / launcher_service.go    # Wails 入口与后端服务
-├── database.go / models.go          # SQLite 与数据模型
-├── executor.go / process_*.go       # 执行、日志、终止进程
-├── frontend/src/                   # React 界面与 Zustand 状态
-├── frontend/bindings/               # 自动生成的 Go/TypeScript 绑定
-├── build/                          # Wails 平台资源和构建任务
+├── main.go                         # GUI / CLI 分发与生命周期
+├── internal/launcher/              # SQLite、任务执行、CLI、远程授权与 HTTP
+│   └── remoteweb/                  # 手机和浏览器使用的独立页面
+├── internal/desktop/               # MyGo 窗口、原生对话框、日志与通知
+├── internal/winresources/          # Windows 资源生成工具
+├── build/                          # 平台图标、清单与版本资源
 ├── scripts/package-release.sh      # 可复用的本地打包脚本
 └── .github/workflows/              # CI 与 GitHub Actions 打包
 ```
@@ -235,4 +206,4 @@ git push origin v0.0.3
 
 项目采用 [MIT License](LICENSE)。第三方依赖和字体保留各自许可证，详见 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)。
 
-感谢 Wails 和各开源项目提供的基础能力。
+感谢 MyGo、Wails 和各开源项目提供的基础能力。

@@ -24,7 +24,7 @@ usage() {
   --windows-arch amd64|arm64      Windows 架构，默认 amd64
   --installer                     必须生成 Windows NSIS 安装器
   --no-installer                  不生成 Windows 安装器，仅生成独立 EXE
-  --skip-tests                    跳过 Go 测试和静态检查，仍构建前端
+  --skip-tests                    跳过 Go 测试和静态检查
   -h, --help                      显示帮助
 
 产物目录：release/v<版本号>/（macOS DMG、Windows EXE，不生成 ZIP）
@@ -103,10 +103,8 @@ done
 [[ "$WINDOWS_ARCH" == "amd64" || "$WINDOWS_ARCH" == "arm64" ]] || fail "--windows-arch 参数无效"
 
 require_command go
-require_command pnpm
 require_command python3
 require_command shasum
-require_command wails3
 
 if [[ "$TARGET" == "all" || "$TARGET" == "mac" ]]; then
   [[ "$(uname -s)" == "Darwin" ]] || fail "macOS 安装包必须在 macOS 主机上生成"
@@ -223,10 +221,6 @@ nsis = re.sub(
 nsis_path.write_text(nsis, encoding="utf-8")
 PY
 
-echo "==> 安装锁定版本的前端依赖"
-pnpm --dir frontend install --frozen-lockfile
-echo "==> 构建前端资源（Go embed 与首次克隆所需）"
-pnpm --dir frontend build
 if [[ "$RUN_TESTS" == "true" ]]; then
   echo "==> 运行 Go 测试与静态检查"
   go test ./...
@@ -235,23 +229,30 @@ fi
 
 package_macos_arch() {
   local mac_arch="$1"
-  local mac_app_source="$ROOT_DIR/bin/Script Launcher.app"
+  local mac_app_source="$BACKUP_DIR/$mac_arch/Script Launcher.app"
   local mac_stage="$BACKUP_DIR/macos-$mac_arch"
   local mac_dmg="$RELEASE_DIR/$APP_NAME-$VERSION-macos-$mac_arch.dmg"
 
   echo "==> 打包 macOS ($mac_arch)"
+  local contents="$mac_app_source/Contents"
+  local binary="$contents/MacOS/$BINARY_NAME"
+  mkdir -p "$contents/MacOS" "$contents/Resources"
+  cp build/darwin/Info.plist "$contents/"
+  cp build/darwin/icons.icns build/darwin/Assets.car "$contents/Resources/"
   if [[ "$mac_arch" == "universal" ]]; then
-    wails3 task darwin:package:universal
+    for cpu in arm64 amd64; do
+      GOOS=darwin GOARCH="$cpu" CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o "$BACKUP_DIR/$cpu-bin" .
+    done
+    lipo -create -output "$binary" "$BACKUP_DIR/arm64-bin" "$BACKUP_DIR/amd64-bin"
   else
-    wails3 task darwin:package ARCH="$mac_arch"
+    GOOS=darwin GOARCH="$mac_arch" CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o "$binary" .
   fi
-
-  [[ -d "$mac_app_source" ]] || fail "未找到 macOS 应用 $mac_app_source"
+  codesign --force --sign - "$mac_app_source"
   codesign --verify --deep --strict "$mac_app_source"
 
   mkdir -p "$mac_stage"
   ditto "$mac_app_source" "$mac_stage/Script Launcher.app"
-  cp LICENSE THIRD_PARTY_NOTICES.md "frontend/Inter Font License.txt" "$mac_stage/"
+  cp LICENSE THIRD_PARTY_NOTICES.md "$mac_stage/"
   ln -s /Applications "$mac_stage/Applications"
 
   rm -f "$mac_dmg"
@@ -272,16 +273,22 @@ fi
 
 if [[ "$TARGET" == "all" || "$TARGET" == "windows" ]]; then
   echo "==> 交叉编译 Windows ($WINDOWS_ARCH)"
-  wails3 task windows:build ARCH="$WINDOWS_ARCH" CGO_ENABLED=0
-
-  WINDOWS_SOURCE="$ROOT_DIR/bin/$BINARY_NAME.exe"
-  [[ -f "$WINDOWS_SOURCE" ]] || fail "未找到 Windows 应用 $WINDOWS_SOURCE"
+  mkdir -p bin
+  WINDOWS_SOURCE="$BACKUP_DIR/$BINARY_NAME.exe"
   WINDOWS_EXE="$RELEASE_DIR/$APP_NAME-$VERSION-windows-$WINDOWS_ARCH.exe"
+  (
+    resfile="launcher_$$_windows_${WINDOWS_ARCH}.syso"
+    go run ./internal/winresources "$WINDOWS_ARCH" "$resfile"
+    trap 'rm -f "$resfile"' EXIT
+    GOOS=windows GOARCH="$WINDOWS_ARCH" CGO_ENABLED=0 go build -trimpath -ldflags="-s -w -H windowsgui" -o "$WINDOWS_SOURCE" .
+  )
   cp "$WINDOWS_SOURCE" "$WINDOWS_EXE"
 
   if [[ "$INSTALLER_MODE" != "disabled" ]] && command -v makensis >/dev/null 2>&1; then
     echo "==> 生成 Windows NSIS 安装器"
-    wails3 task windows:package ARCH="$WINDOWS_ARCH" CGO_ENABLED=0 INSTALL_SCOPE=user
+    flag=AMD64
+    [[ "$WINDOWS_ARCH" == "arm64" ]] && flag=ARM64
+    makensis -DWAILS_INSTALL_SCOPE=user -DREQUEST_EXECUTION_LEVEL=user "-DARG_WAILS_${flag}_BINARY=$WINDOWS_SOURCE" build/windows/nsis/project.nsi
     INSTALLER_SOURCE="$ROOT_DIR/bin/$BINARY_NAME-$WINDOWS_ARCH-installer.exe"
     [[ -f "$INSTALLER_SOURCE" ]] || fail "未找到 Windows NSIS 安装器"
     cp "$INSTALLER_SOURCE" "$RELEASE_DIR/$APP_NAME-$VERSION-windows-$WINDOWS_ARCH-setup.exe"
@@ -291,7 +298,7 @@ if [[ "$TARGET" == "all" || "$TARGET" == "windows" ]]; then
 fi
 
 # Keep license notices alongside standalone Windows executables as well as in DMGs.
-cp LICENSE THIRD_PARTY_NOTICES.md "frontend/Inter Font License.txt" "$RELEASE_DIR/"
+cp LICENSE THIRD_PARTY_NOTICES.md "$RELEASE_DIR/"
 CHECKSUM_FILE="$RELEASE_DIR/SHA256SUMS.txt"
 rm -f "$CHECKSUM_FILE"
 (

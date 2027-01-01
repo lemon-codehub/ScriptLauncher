@@ -66,8 +66,6 @@ jobs:
         with:
           persist-credentials: false
       - uses: ./.github/actions/setup
-        with:
-          wails: 'true'
       - name: Package platform
         shell: bash
         run: |
@@ -80,7 +78,7 @@ jobs:
         shell: bash
         run: |
           (cd "release/v$RELEASE_VERSION" && shasum -a 256 -c SHA256SUMS.txt)
-          git diff --exit-code -- go.mod go.sum frontend/pnpm-lock.yaml build/config.yml build/darwin/Info.plist build/windows/info.json build/windows/wails.exe.manifest build/windows/nsis/wails_tools.nsh
+          git diff --exit-code -- go.mod go.sum build/config.yml build/darwin/Info.plist build/windows/info.json build/windows/wails.exe.manifest build/windows/nsis/wails_tools.nsh
       - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7
         with:
           path: release/v${{ env.RELEASE_VERSION }}/ScriptLauncher-${{ env.RELEASE_VERSION }}-${{ matrix.suffix }}
@@ -112,12 +110,12 @@ jobs:
             test -s "release/ScriptLauncher-$RELEASE_VERSION-$suffix"
           done
           test "$(find release -type f | wc -l)" -eq 3
-          cp LICENSE THIRD_PARTY_NOTICES.md "frontend/Inter Font License.txt" release/
+          cp LICENSE THIRD_PARTY_NOTICES.md release/
           (cd release && sha256sum ScriptLauncher-* > SHA256SUMS.txt && sha256sum -c SHA256SUMS.txt)
           {
             echo '## Downloads'
             echo 'Each application artifact is a direct DMG or EXE download, without a ZIP wrapper.'
-            echo "License notices: [LICENSE](https://github.com/$GITHUB_REPOSITORY/blob/$GITHUB_SHA/LICENSE), [third-party notices](https://github.com/$GITHUB_REPOSITORY/blob/$GITHUB_SHA/THIRD_PARTY_NOTICES.md), [Inter font license](https://github.com/$GITHUB_REPOSITORY/blob/$GITHUB_SHA/frontend/Inter%20Font%20License.txt)."
+            echo "License notices: [LICENSE](https://github.com/$GITHUB_REPOSITORY/blob/$GITHUB_SHA/LICENSE), [third-party notices](https://github.com/$GITHUB_REPOSITORY/blob/$GITHUB_SHA/THIRD_PARTY_NOTICES.md)."
           } >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7
         with:
