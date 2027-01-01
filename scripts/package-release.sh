@@ -188,10 +188,12 @@ config_path.write_text(config, encoding="utf-8")
 plist_path = root / "build/darwin/Info.plist"
 with plist_path.open("rb") as source:
     plist = plistlib.load(source)
-plist["CFBundleShortVersionString"] = version
-plist["CFBundleVersion"] = version
-with plist_path.open("wb") as target:
-    plistlib.dump(plist, target, sort_keys=False)
+# Preserve the tracked plist formatting for builds of the checked-in version.
+if plist["CFBundleShortVersionString"] != version or plist["CFBundleVersion"] != version:
+    plist["CFBundleShortVersionString"] = version
+    plist["CFBundleVersion"] = version
+    with plist_path.open("wb") as target:
+        plistlib.dump(plist, target, sort_keys=False)
 
 info_path = root / "build/windows/info.json"
 info = json.loads(info_path.read_text(encoding="utf-8"))
