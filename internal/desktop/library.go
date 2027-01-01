@@ -20,25 +20,19 @@ func groupName(groups []launcher.Group, id int64) string {
 }
 
 func (a *app) sidebar() {
-	logo := thumbnail(launcher.LogoPNG)
-	ui.Column().Style(s.Width(224), s.Height(s.Fill), s.Background(rail), s.Padding(0, 13, 15), s.Gap(10), s.BorderWidth(0, 1, 0, 0), s.BorderColor(line)).Children(func() {
-		ui.Box().DragWindow().Style(s.Height(30))
-		ui.Row().DragWindow().Style(row, s.Padding(2, 6, 17)).Children(func() {
-			if logo != nil {
-				ui.Image(logo).Style(s.Width(38), s.Height(38))
-			}
-			ui.Text("Script Launcher").Style(s.FontSize(16), s.FontWeight(s.Bold))
-		})
-		a.nav(launcher.Group{Name: "全部入口", Icon: "LayoutGrid"})
+	ui.Column().Style(s.Width(215), s.Height(s.Fill), s.Background(rail), s.Padding(0, 11, 12), s.Gap(5), s.BorderWidth(0, 1, 0, 0), s.BorderColor(line)).Children(func() {
+		ui.Box().DragWindow().Style(s.Height(52))
+		ui.Text("资料库").Style(small, s.FontWeight(s.Semibold), s.Padding(4, 10))
+		a.nav(launcher.Group{Name: "全部入口", Icon: "Layers"})
 		ui.Row().Style(row, s.Padding(10, 4, 0, 11)).Children(func() {
-			ui.Text("我的分组").Style(small, s.FontWeight(s.Semibold))
+			ui.Text("文件夹").Style(small, s.FontWeight(s.Semibold))
 			ui.Spacer()
-			action("Plus", "新增分组").OnClick(func() { a.editGroup.Set(&launcher.Group{Icon: "Folder"}) })
+			action("FolderPlus", "新增分组").OnClick(func() { a.editGroup.Set(&launcher.Group{Icon: "Folder"}) })
 		})
 		groups := func() []launcher.Group { return a.state.Get().Groups }
 		ui.List(groups, func(g launcher.Group) int64 { return g.ID }, func(g launcher.Group, r ui.ListRow) {
 			a.nav(g)
-		}).RowHeight(44).Reorder(func(items []int, to int) {
+		}).RowHeight(35).Reorder(func(items []int, to int) {
 			var ids []int64
 			for _, g := range ui.MoveItems(a.state.Peek().Groups, items, to) {
 				ids = append(ids, g.ID)
@@ -46,7 +40,7 @@ func (a *app) sidebar() {
 			a.change(a.service.ReorderGroups(ids))
 		}).Label("分组").Style(flex)
 		ui.Divider()
-		ui.Row().Style(row, clickable, s.Height(38), s.PaddingX(11), s.TextColor(muted)).Label("远程控制台").OnClick(a.openRemote).Children(func() {
+		ui.Row().Style(row, clickable, s.Height(34), s.PaddingX(11), s.TextColor(muted)).Label("远程控制台").OnClick(a.openRemote).Children(func() {
 			glyph("Network", 17)
 			ui.Text("远程控制台").Style(s.FontWeight(s.Semibold))
 			ui.Spacer()
@@ -86,13 +80,17 @@ func themeName(mode string) string {
 
 func (a *app) nav(g launcher.Group) {
 	active := func() bool { return a.group.Get() == g.ID }
-	ui.Row().Style(row, clickable, s.Width(s.Fill), s.Height(39), s.Padding(0, 6, 0, 11), s.TextColor(muted),
-		s.When(active, s.Background(paper), s.TextColor(accent))).Label("切换到" + g.Name).OnClick(func() {
+	item := ui.Row().Group().Style(row, clickable, s.Width(s.Fill), s.Height(33), s.Padding(0, 8, 0, 10), s.TextColor(ink),
+		s.When(active, s.Background(pair("#dedee2", "#444449")))).Label("切换到" + g.Name).OnClick(func() {
 		a.group.Set(g.ID)
 		a.search.Set("")
-	}).Children(func() {
-		a.icon(g.Icon, 17)
-		ui.Text(g.Name).Style(flex, s.FontWeight(s.Semibold), s.FontSize(14), s.NoWrap(true))
+	})
+	if g.ID != 0 {
+		item.ContextMenu(func(m *ui.Menu) { a.groupMenu(m, g) })
+	}
+	item.Children(func() {
+		ui.Box().Style(s.TextColor(accent)).Children(func() { a.icon(g.Icon, 17) })
+		ui.Text(g.Name).Style(flex, s.FontWeight(500), s.FontSize(14), s.NoWrap(true))
 		ui.Text(func() string {
 			n := 0
 			for _, e := range a.state.Get().Entries {
@@ -103,33 +101,42 @@ func (a *app) nav(g launcher.Group) {
 			return fmt.Sprint(n)
 		}).Style(small)
 		if g.ID != 0 {
-			action("Ellipsis", "管理分组 "+g.Name).Menu(func(m *ui.Menu) {
-				m.Item("编辑分组").OnClick(func() { a.editGroup.Set(&g) })
-				m.Item("删除分组").Danger().OnClick(func() { a.deleteGroup(g) })
-			})
+			action("Ellipsis", "管理分组 "+g.Name).Style(s.Width(22), s.Opacity(0), s.GroupHover(s.Opacity(1)), s.GroupFocusWithin(s.Opacity(1))).Menu(func(m *ui.Menu) { a.groupMenu(m, g) })
 		} else {
-			ui.Box().Style(s.Width(3))
+			ui.Box().Style(s.Width(22))
 		}
 	})
 }
 
+func (a *app) groupMenu(m *ui.Menu, g launcher.Group) {
+	m.Item("编辑分组").OnClick(func() { a.editGroup.Set(&g) })
+	m.Item("删除分组").Danger().OnClick(func() { a.deleteGroup(g) })
+}
+
 func (a *app) header() {
-	ui.Row().DragWindow().Style(row, s.Height(86), s.PaddingX(26), s.Gap(14)).Children(func() {
+	ui.Row().DragWindow().Style(row, s.Height(68), s.PaddingX(24), s.Gap(10)).Children(func() {
 		ui.Text(func() string {
 			if a.group.Get() == 0 {
 				return "全部入口"
 			}
 			return groupName(a.state.Get().Groups, a.group.Get())
-		}).Style(title, flex, s.FontSize(23))
+		}).Style(title, flex, s.FontSize(20))
+		action("Plus", "新增入口").Style(s.TextColor(ink)).OnClick(a.createEntry)
 		action("RefreshCw", "刷新入口").OnClick(a.refresh)
+		toggleLog := func() { a.logHidden.Set(!a.logHidden.Peek()) }
+		action("PanelBottom", "显示或隐藏日志").Style(s.When(func() bool { return !a.logHidden.Get() }, s.TextColor(accent))).OnClick(toggleLog)
+		ui.Shortcut(ui.Cmd, ui.KeyJ, toggleLog)
 		ui.Shortcut(ui.Cmd, ui.KeyR, a.refresh)
-		input := ui.SearchField(a.search).Placeholder("搜索入口、命令…").Label("搜索入口")
-		input.Style(s.Width(196), s.Height(34), s.Radius(9))
-		ui.Shortcut(ui.Cmd, ui.KeyF, func() { input.Focus() })
 		ui.Show(func() bool { return a.group.Get() == 0 }, func() {
-			ui.Segmented(a.order, "分组", "常用").Label("排序").Tooltip("常用按使用频率从高到低排列")
+			action("ArrowDownWideNarrow", "排序").Style(s.When(func() bool { return a.order.Get() == 1 }, s.TextColor(accent))).Menu(func(m *ui.Menu) {
+				for i, label := range []string{"按分组排列", "按使用频率"} {
+					m.Item(label).Checked(a.order.Peek() == i).OnClick(func() { a.order.Set(i) })
+				}
+			})
 		})
-		primary("Plus", "新增入口", a.createEntry)
+		input := ui.SearchField(a.search).Placeholder("搜索").Label("搜索入口")
+		input.Style(s.Width(191), s.Height(29), s.Radius(9))
+		ui.Shortcut(ui.Cmd, ui.KeyF, func() { input.Focus() })
 		ui.Shortcut(ui.Cmd, ui.KeyN, a.createEntry)
 	})
 }
@@ -179,7 +186,7 @@ func sections(state launcher.AppState, group int64, query string, frequency bool
 }
 
 func (a *app) library() {
-	ui.ScrollView().Style(fill, s.Padding(1, 26, 20), s.Gap(23)).Children(func() {
+	ui.ScrollView().Style(fill, s.Padding(6, 24, 24), s.Gap(26)).Children(func() {
 		ui.Dynamic(func() {
 			query := a.search.Get()
 			groups := sections(a.state.Get(), a.group.Get(), query, a.order.Get() == 1)
@@ -199,10 +206,10 @@ func (a *app) library() {
 			for _, group := range groups {
 				ui.Column().Style(s.Gap(10)).Children(func() {
 					ui.Row().Style(row).Children(func() {
-						ui.Text(group.name).Style(s.TextColor(muted), s.FontWeight(s.Semibold), s.FontSize(14))
+						ui.Text(group.name).Style(s.TextColor(ink), s.FontWeight(s.Bold), s.FontSize(17))
 						ui.Text(fmt.Sprint(len(group.entries))).Style(small)
 					})
-					grid := ui.GridView(group.entries, func(e launcher.Entry) int64 { return e.ID }, a.card).CellSize(194, 124)
+					grid := ui.GridView(group.entries, func(e launcher.Entry) int64 { return e.ID }, a.card).CellSize(189, 126)
 					if query == "" && group.id != 0 {
 						grid.Reorder(func(items []int, to int) {
 							var ids []int64
@@ -212,7 +219,7 @@ func (a *app) library() {
 							a.change(a.service.ReorderEntries(group.id, ids))
 						})
 					}
-					grid.Style(s.Gap(13), s.Padding(0))
+					grid.Style(s.Gap(16), s.Padding(0))
 				})
 			}
 		})
@@ -220,44 +227,46 @@ func (a *app) library() {
 }
 
 func (a *app) card(e launcher.Entry, r ui.ListRow) {
-	status := func() string { return a.runs.Get().find(e.ID).status }
-	card := r.Element().Style(clickable, s.Align(s.Stretch), s.Gap(0), s.Padding(13, 15), s.Radius(14), s.Background(paper), s.BorderColor(line), s.BorderWidth(1),
-		s.Hover(s.BorderColor(accent)), s.When(func() bool { return status() == "running" }, s.BorderColor(accent))).Label("运行 " + e.Name).OnClick(func() { a.start(e.ID) })
+	status := ui.NewMemo(func() string { return a.runs.Get().find(e.ID).status })
+	white := s.Hex("#ffffff")
+	card := r.Element().Group().Style(
+		s.Cursor(s.CursorPointer), s.Align(s.Stretch), s.Gap(0), s.Padding(14, 16), s.Radius(17),
+		entryColor(e.Color, e.ID).fill, s.TextColor(white),
+		s.Hover(s.Opacity(.93)), s.Pressed(s.Opacity(.82)),
+	).Label("运行 " + e.Name).OnClick(func() { a.start(e.ID) })
+	card.ContextMenu(func(m *ui.Menu) { a.entryMenu(m, e) })
 	if a.group.Peek() == 0 && a.order.Peek() == 1 {
 		card.Tooltip("所属分组：" + groupName(a.state.Peek().Groups, e.GroupID))
 	}
-	ui.Row().Style(row).Children(func() {
-		ui.Box().Style(s.Width(36), s.Height(36), s.Background(wash), s.TextColor(accent), s.Align(s.Center), s.Justify(s.Center), s.Radius(10)).Children(func() {
-			size := 19
-			if strings.HasPrefix(e.Icon, "custom:") {
-				size = 36
-			} else if strings.HasPrefix(e.Icon, "emoji:") {
-				size = 23
-			}
-			a.icon(e.Icon, size)
-		})
+	ui.Row().Style(row, s.Gap(8)).Children(func() {
+		a.icon(e.Icon, 32)
 		ui.Spacer()
 		if e.AllowRemote {
-			ui.Box().Tooltip("已允许远程执行").Style(s.TextColor(muted)).Children(func() { glyph("Network", 14) })
+			ui.Box().Tooltip("已允许远程执行").Children(func() { glyph("Network", 15) })
 		}
-		action("Ellipsis", "管理入口 "+e.Name).Menu(func(m *ui.Menu) { a.entryMenu(m, e) })
+		ui.Show(func() bool { return status.Get() == "running" }, func() {
+			ui.Box().Style(circle, s.Background(s.RGBA(0, 0, 0, .29))).Label("停止 " + e.Name).Tooltip("停止运行").OnClick(func() { a.stop(e.ID) }).Children(func() { glyph("Square", 13) })
+		}, func() {
+			ui.Box().Style(circle, s.Opacity(0), s.GroupHover(s.Opacity(1))).Children(func() { glyph("Play", 13) })
+		})
+		ui.Box().Label("管理入口 " + e.Name).Tooltip("更多操作").Style(circle).Menu(func(m *ui.Menu) { a.entryMenu(m, e) }).Children(func() { glyph("Ellipsis", 18) })
 	})
 	ui.Spacer()
-	ui.Text(e.Name).Style(s.FontSize(15), s.FontWeight(s.Semibold), s.TextColor(ink), s.NoWrap(true))
-	ui.Spacer()
-	ui.Row().Style(row, s.Gap(5), s.TextColor(muted)).Children(func() {
-		glyph("MousePointerClick", 13)
-		ui.Text(fmt.Sprintf("%d 次", e.ClickCount)).Style(small)
+	ui.Text(e.Name).Style(s.FontSize(17), s.FontWeight(s.Bold), s.NoWrap(true), s.TextColor(white))
+	ui.Row().Style(row, s.Height(22), s.Gap(6), s.TextColor(s.RGBA(255, 255, 255, .92))).Children(func() {
+		ui.Text(fmt.Sprintf("使用 %d 次", e.ClickCount)).Style(s.FontSize(12), s.NoWrap(true), s.TextColor(white))
 		ui.Spacer()
-		ui.Show(func() bool { return status() == "" }, func() { ui.Box().Style(s.TextColor(accent)).Children(func() { glyph("Play", 14) }) }, func() {
-			ui.Text(func() string { return statusName(status()) }).Style(small, s.TextColor(func() s.Color { return statusColor(status()) })).OnClick(func() { a.current.Set(e.ID) })
+		ui.Show(func() bool { return status.Get() != "" }, func() {
+			ui.Row().Style(row, s.Gap(4), s.Radius(9), s.Padding(2, 7), s.Background(s.RGBA(0, 0, 0, .19))).Label("日志 " + e.Name).OnClick(func() { a.showLog(e.ID) }).Children(func() {
+				ui.Text(func() string { return statusName(status.Get()) }).Style(s.FontWeight(s.Semibold), s.FontSize(11))
+			})
 		})
 	})
 }
 
 func (a *app) entryMenu(m *ui.Menu, e launcher.Entry) {
 	if a.runs.Peek().find(e.ID).status != "" {
-		m.Item("查看日志").OnClick(func() { a.current.Set(e.ID) })
+		m.Item("查看日志").OnClick(func() { a.showLog(e.ID) })
 	}
 	if a.runs.Peek().find(e.ID).status == "running" {
 		m.Item("停止运行").OnClick(func() { a.stop(e.ID) })

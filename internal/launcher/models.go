@@ -10,6 +10,7 @@ type Group struct {
 }
 
 type Entry struct {
+	Color            string `json:"color,omitempty"`
 	ID               int64  `json:"id"`
 	GroupID          int64  `json:"groupId"`
 	Name             string `json:"name"`
@@ -43,6 +44,7 @@ type GroupInput struct {
 }
 
 type EntryInput struct {
+	Color            string `json:"color,omitempty"`
 	GroupID          int64  `json:"groupId"`
 	Name             string `json:"name"`
 	Icon             string `json:"icon"`

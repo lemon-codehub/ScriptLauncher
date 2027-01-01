@@ -80,9 +80,9 @@ func (a *app) pick(title string, directory, icon bool, selected func(string)) {
 	}()
 }
 
-func (a *app) nameRow(name, icon *ui.Signal[string], label string) {
+func (a *app) nameRow(name, icon *ui.Signal[string], label string, color *ui.Signal[string]) {
 	ui.Row().Style(row).Children(func() {
-		a.iconSelector(icon)
+		a.iconSelector(icon, color)
 		input := ui.TextInput(name).Placeholder(label).Label(label).Style(flex, s.Height(38))
 		input.Focus()
 	})
@@ -103,7 +103,7 @@ func (a *app) groupEditor(g *launcher.Group, panel ui.Element) {
 		ui.Text("编辑分组").Style(title)
 	}
 	name, icon := ui.NewSignal(g.Name), ui.NewSignal(g.Icon)
-	a.nameRow(name, icon, "分组名称")
+	a.nameRow(name, icon, "分组名称", nil)
 	cancel := func() { a.editGroup.Set(nil) }
 	footer(cancel, func() {
 		input := launcher.GroupInput{Name: name.Peek(), Icon: icon.Peek()}
@@ -135,7 +135,7 @@ func (a *app) field(label, placeholder string, value *ui.Signal[string], browse 
 }
 
 func (a *app) entryEditor(e *launcher.Entry, panel ui.Element) {
-	panel.Style(s.Width(536), s.Gap(14))
+	panel.Style(s.Width(536), s.Gap(12), s.Radius(18))
 	if e.ID == 0 {
 		ui.Text("新增入口").Style(title)
 	} else {
@@ -150,7 +150,13 @@ func (a *app) entryEditor(e *launcher.Entry, panel ui.Element) {
 	for _, g := range groups {
 		ids = append(ids, strconv.FormatInt(g.ID, 10))
 	}
-	a.nameRow(name, icon, "入口名称")
+	seed := e.ID
+	if seed == 0 {
+		seed = int64(len(a.state.Peek().Entries) + 1)
+	}
+	color := ui.NewSignal(entryColor(e.Color, seed).name)
+	a.nameRow(name, icon, "入口名称", color)
+	palette(color)
 	a.field("脚本路径或命令", "选择脚本文件，或输入可执行命令", path, true)
 	a.field("工作目录", "可选 · 默认使用脚本所在目录", cwd, true)
 	a.field("启动参数", "可选 · 例如 build --mode production", args, false)
@@ -172,7 +178,7 @@ func (a *app) entryEditor(e *launcher.Entry, panel ui.Element) {
 	cancel := func() { a.editEntry.Set(nil) }
 	footer(cancel, func() {
 		id, _ := strconv.ParseInt(group.Peek(), 10, 64)
-		input := launcher.EntryInput{Name: name.Peek(), Icon: icon.Peek(), GroupID: id, ScriptPath: path.Peek(), WorkingDirectory: cwd.Peek(), Arguments: args.Peek(), ShowTerminal: terminal.Peek(), AllowRemote: remote.Peek()}
+		input := launcher.EntryInput{Color: color.Peek(), Name: name.Peek(), Icon: icon.Peek(), GroupID: id, ScriptPath: path.Peek(), WorkingDirectory: cwd.Peek(), Arguments: args.Peek(), ShowTerminal: terminal.Peek(), AllowRemote: remote.Peek()}
 		var err error
 		if e.ID == 0 {
 			_, err = a.service.CreateEntry(input)

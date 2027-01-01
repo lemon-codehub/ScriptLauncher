@@ -109,9 +109,13 @@ func (a *app) icon(name string, size int) {
 	glyph(name, size)
 }
 
-func (a *app) iconSelector(value *ui.Signal[string]) {
+func (a *app) iconSelector(value, color *ui.Signal[string]) {
 	open := ui.NewSignal(false)
-	ui.Button("").Label("选择图标").Style(s.Width(48), s.Height(44), s.Padding(0)).OnClick(func() { open.Set(true) }).Children(func() { ui.Dynamic(func() { a.icon(value.Get(), 24) }) })
+	button := ui.Button("").Label("选择图标").Style(s.Width(46), s.Height(46), s.Radius(12), s.Padding(0))
+	if color != nil {
+		button.Style(s.BorderWidth(0), s.TextColor(s.Hex("#ffffff")), s.Dynamic(func() s.Attr { return entryColor(color.Get(), 1).fill }))
+	}
+	button.OnClick(func() { open.Set(true) }).Children(func() { ui.Dynamic(func() { a.icon(value.Get(), 24) }) })
 	ui.Dialog(open, func(panel ui.Element) {
 		panel.Style(s.Width(516), s.Gap(12))
 		ui.Text("选择图标").Style(title)

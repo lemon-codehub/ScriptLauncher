@@ -8,17 +8,18 @@ import (
 func pair(day, night string) s.Color { return s.LightDark(s.Hex(day), s.Hex(night)) }
 
 var (
-	canvas = pair("#f5f7fb", "#11151e")
-	rail   = pair("#ebeff6", "#171d28")
-	paper  = pair("#ffffff", "#1d2532")
-	ink    = pair("#17243b", "#eff5ff")
-	muted  = pair("#65758c", "#9caec6")
-	line   = pair("#dce3ed", "#2d3748")
-	accent = pair("#215edc", "#81b4ff")
-	wash   = pair("#dfebff", "#243956")
+	canvas = pair("#ffffff", "#1e1e20")
+	rail   = pair("#f2f2f4", "#29292c")
+	paper  = pair("#ffffff", "#222225")
+	ink    = pair("#202024", "#f7f7fa")
+	muted  = pair("#73737b", "#aaaab2")
+	line   = pair("#e3e3e7", "#39393c")
+	accent = pair("#007aff", "#48a5ff")
+	wash   = pair("#e7e7eb", "#38383e")
 	good   = pair("#108061", "#56dcb3")
 	bad    = pair("#cb3749", "#ff8796")
 
+	circle    = s.Of(s.Width(26), s.Height(26), s.Radius(13), s.Align(s.Center), s.Justify(s.Center), s.Cursor(s.CursorPointer), s.Background(s.RGBA(255, 255, 255, .24)), s.Hover(s.Background(s.RGBA(255, 255, 255, .42))))
 	fill      = s.Of(s.Width(s.Fill), s.Height(s.Fill))
 	flex      = s.Of(s.Grow(1), s.Basis(0), s.MinWidth(0), s.MinHeight(0))
 	row       = s.Of(s.Align(s.Center), s.Gap(9))

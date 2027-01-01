@@ -70,6 +70,7 @@ CREATE TABLE IF NOT EXISTS entries (
 	group_id INTEGER NOT NULL,
 	name TEXT NOT NULL,
 	icon TEXT NOT NULL DEFAULT 'Terminal',
+	color TEXT NOT NULL DEFAULT '',
 	script_path TEXT NOT NULL,
 	working_directory TEXT NOT NULL DEFAULT '',
 	arguments TEXT NOT NULL DEFAULT '',
@@ -100,6 +101,9 @@ CREATE TABLE IF NOT EXISTS remote_access_codes (
 		return fmt.Errorf("创建数据库表失败: %w", err)
 	}
 	if err := ensureColumn(db, "groups", "icon", "TEXT NOT NULL DEFAULT 'Folder'"); err != nil {
+		return err
+	}
+	if err := ensureColumn(db, "entries", "color", "TEXT NOT NULL DEFAULT ''"); err != nil {
 		return err
 	}
 	if err := ensureColumn(db, "entries", "click_count", "INTEGER NOT NULL DEFAULT 0"); err != nil {

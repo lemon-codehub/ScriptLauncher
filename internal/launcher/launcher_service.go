@@ -84,7 +84,7 @@ func (s *LauncherService) GetState() (AppState, error) {
 	}
 
 	entryRows, err := s.db.Query(`
-		SELECT id, group_id, name, icon, script_path, working_directory, arguments,
+		SELECT id, group_id, name, icon, color, script_path, working_directory, arguments,
 		       show_terminal, allow_remote, sort_order, click_count, last_clicked_at, created_at, updated_at
 		FROM entries ORDER BY group_id, sort_order, id
 	`)
@@ -94,7 +94,7 @@ func (s *LauncherService) GetState() (AppState, error) {
 	for entryRows.Next() {
 		var entry Entry
 		if err := entryRows.Scan(
-			&entry.ID, &entry.GroupID, &entry.Name, &entry.Icon, &entry.ScriptPath,
+			&entry.ID, &entry.GroupID, &entry.Name, &entry.Icon, &entry.Color, &entry.ScriptPath,
 			&entry.WorkingDirectory, &entry.Arguments, &entry.ShowTerminal, &entry.AllowRemote, &entry.SortOrder,
 			&entry.ClickCount, &entry.LastClickedAt,
 			&entry.CreatedAt, &entry.UpdatedAt,
@@ -203,17 +203,17 @@ func (s *LauncherService) createEntry(input EntryInput, reuseExisting bool) (Ent
 	var id int64
 	err = s.db.QueryRow(`
 		INSERT INTO entries(
-			group_id, name, icon, script_path, working_directory, arguments,
+			group_id, name, icon, color, script_path, working_directory, arguments,
 			show_terminal, allow_remote, sort_order, created_at, updated_at
 		)
-		SELECT ?, ?, ?, ?, ?, ?, ?, ?,
+		SELECT ?, ?, ?, ?, ?, ?, ?, ?, ?,
 		       (SELECT COALESCE(MAX(sort_order), -1) + 1 FROM entries WHERE group_id = ?), ?, ?
 		WHERE NOT ? OR NOT EXISTS (
 			SELECT 1 FROM entries WHERE group_id = ? AND name = ? AND script_path = ?
 			AND working_directory = ? AND arguments = ? AND show_terminal = ?
 		)
 		RETURNING id
-	`, input.GroupID, input.Name, input.Icon, input.ScriptPath, input.WorkingDirectory,
+	`, input.GroupID, input.Name, input.Icon, input.Color, input.ScriptPath, input.WorkingDirectory,
 		input.Arguments, input.ShowTerminal, input.AllowRemote, input.GroupID, now, now,
 		reuseExisting, input.GroupID, input.Name, input.ScriptPath, input.WorkingDirectory,
 		input.Arguments, input.ShowTerminal).Scan(&id)
@@ -259,10 +259,10 @@ func (s *LauncherService) UpdateEntry(id int64, input EntryInput) (Entry, error)
 	now := nowString()
 	_, err = s.db.Exec(`
 		UPDATE entries SET
-			group_id = ?, name = ?, icon = ?, script_path = ?, working_directory = ?,
+			group_id = ?, name = ?, icon = ?, color = ?, script_path = ?, working_directory = ?,
 			arguments = ?, show_terminal = ?, allow_remote = ?, sort_order = ?, updated_at = ?
 		WHERE id = ?
-	`, input.GroupID, input.Name, input.Icon, input.ScriptPath, input.WorkingDirectory,
+	`, input.GroupID, input.Name, input.Icon, input.Color, input.ScriptPath, input.WorkingDirectory,
 		input.Arguments, input.ShowTerminal, input.AllowRemote, sortOrder, now, id)
 	if err != nil {
 		return Entry{}, err
@@ -371,11 +371,11 @@ func (s *LauncherService) requireGroup(id int64) error {
 func (s *LauncherService) getEntry(id int64) (Entry, error) {
 	var entry Entry
 	err := s.db.QueryRow(`
-		SELECT id, group_id, name, icon, script_path, working_directory, arguments,
+		SELECT id, group_id, name, icon, color, script_path, working_directory, arguments,
 		       show_terminal, allow_remote, sort_order, click_count, last_clicked_at, created_at, updated_at
 		FROM entries WHERE id = ?
 	`, id).Scan(
-		&entry.ID, &entry.GroupID, &entry.Name, &entry.Icon, &entry.ScriptPath,
+		&entry.ID, &entry.GroupID, &entry.Name, &entry.Icon, &entry.Color, &entry.ScriptPath,
 		&entry.WorkingDirectory, &entry.Arguments, &entry.ShowTerminal, &entry.AllowRemote,
 		&entry.SortOrder, &entry.ClickCount, &entry.LastClickedAt,
 		&entry.CreatedAt, &entry.UpdatedAt,

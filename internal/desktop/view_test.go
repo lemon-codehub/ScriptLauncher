@@ -78,11 +78,12 @@ func TestNativeWindow(t *testing.T) {
 	snapshot(t, tt, "dark")
 	click("新增入口")
 	tt.Resize(900, 600)
-	snapshot(t, tt, "form")
+
 	if err := tt.Focus("入口名称"); err != nil {
 		t.Fatal(err)
 	}
-	tt.Type("界面测试")
+	tt.Type("构建文档")
+	click("红色")
 	click("选择图标")
 	snapshot(t, tt, "icons")
 	click("Activity")
@@ -90,9 +91,10 @@ func TestNativeWindow(t *testing.T) {
 		t.Fatal(err)
 	}
 	tt.Type("echo")
+	snapshot(t, tt, "form")
 	click("保存")
 	state, _ := a.service.GetState()
-	if len(state.Entries) != 9 || state.Entries[4].Icon != "Activity" || state.Entries[4].Name != "界面测试" {
+	if len(state.Entries) != 9 || state.Entries[4].Icon != "Activity" || state.Entries[4].Name != "构建文档" || state.Entries[4].Color != "红色" {
 		t.Fatal(state.Entries)
 	}
 	click("远程控制台")
@@ -156,7 +158,14 @@ func TestNativeExecution(t *testing.T) {
 	}
 	tt.Advance(time.Second)
 	click("取消")
+	click("显示或隐藏日志")
+	if !a.logHidden.Peek() {
+		t.Fatal("log pane still open")
+	}
 	click("运行 日志测试")
+	if a.logHidden.Peek() {
+		t.Fatal("run did not reopen log pane")
+	}
 	await := func(ready func(task) bool) {
 		t.Helper()
 		timer := time.NewTimer(5 * time.Second)
@@ -193,7 +202,12 @@ func TestDesktopPreferences(t *testing.T) {
 		t.Fatal(err)
 	}
 	tt.Advance(time.Second)
-	a.order.Set(1)
+	if err := tt.Click("排序"); err != nil {
+		t.Fatal(err)
+	}
+	if err := tt.ChooseMenuItem("按使用频率"); err != nil {
+		t.Fatal(err)
+	}
 	a.logHeight.Set(218)
 	tt.Advance(time.Second)
 	saved, err := newApp(a.service)

@@ -22,6 +22,7 @@ type app struct {
 	search, theme *ui.Signal[string]
 	order         *ui.Signal[int]
 	logHeight     *ui.Signal[float32]
+	logHidden     *ui.Signal[bool]
 	runs          *ui.Signal[history]
 	current       *ui.Signal[int64]
 	editEntry     *ui.Signal[*launcher.Entry]
@@ -50,6 +51,7 @@ func newApp(service *launcher.LauncherService) (*app, error) {
 		height = 192
 	}
 	return &app{
+		logHidden: ui.NewSignal(false),
 		service:   service,
 		active:    true,
 		state:     ui.NewSignalFunc(initial, nil),
@@ -85,7 +87,7 @@ func Run(service *launcher.LauncherService) error {
 		if id == 0 {
 			return
 		}
-		a.current.Set(id)
+		a.showLog(id)
 		if a.window != nil {
 			a.window.Show()
 			if a.window.IsMinimized() {
@@ -185,7 +187,7 @@ func (a *app) view() {
 		a.sidebar()
 		ui.Column().Style(flex, s.Height(s.Fill)).Children(func() {
 			a.header()
-			ui.SplitVertical(a.logHeight, a.library, a.console).Second().Reset(192).Limits(ui.SplitLimits{FirstMin: 190, SecondMin: 100}).Style(flex)
+			ui.SplitVertical(a.logHeight, a.library, a.console).Second().Collapsed(a.logHidden).Handle(10).Reset(192).Limits(ui.SplitLimits{FirstMin: 190, SecondMin: 100}).Style(flex)
 		})
 	})
 	ui.DialogFor(a.editGroup, a.groupEditor)

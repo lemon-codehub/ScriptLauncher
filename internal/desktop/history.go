@@ -151,7 +151,7 @@ func (a *app) apply(events []launcher.ExecutionEvent) {
 	for _, e := range events {
 		h = h.update(e)
 		if e.Kind == "started" {
-			a.current.Set(e.EntryID)
+			a.showLog(e.EntryID)
 			refresh = true
 		}
 	}
@@ -161,8 +161,13 @@ func (a *app) apply(events []launcher.ExecutionEvent) {
 	}
 }
 
-func (a *app) start(id int64) {
+func (a *app) showLog(id int64) {
+	a.logHidden.Set(false)
 	a.current.Set(id)
+}
+
+func (a *app) start(id int64) {
+	a.showLog(id)
 	if a.runs.Peek().find(id).status == "running" {
 		return
 	}
