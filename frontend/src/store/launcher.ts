@@ -200,11 +200,6 @@ export const useLauncherStore = create<LauncherStore>((set, get) => ({
     const session = emptyLogSession(id, entry?.name ?? `入口 ${id}`)
     set((state) => ({
       runStates: { ...state.runStates, [id]: { entryId: id, status: 'running', message: '运行中' } },
-      entries: state.entries.map((item) => item.id === id ? {
-        ...item,
-        clickCount: item.clickCount + 1,
-        lastClickedAt: session.startedAt,
-      } : item),
       logSessions: { ...state.logSessions, [id]: session },
       activeLogEntryID: id,
       logPanelCollapsed: false,
@@ -272,6 +267,12 @@ export const useLauncherStore = create<LauncherStore>((set, get) => ({
       const current = state.logSessions[event.entryId] ?? emptyLogSession(event.entryId, event.entryName || `入口 ${event.entryId}`)
       if (event.kind === 'started') {
         return {
+          runStates: { ...state.runStates, [event.entryId]: { entryId: event.entryId, status: 'running', message: '运行中' } },
+          entries: state.entries.map((entry) => entry.id === event.entryId ? {
+            ...entry,
+            clickCount: entry.clickCount + 1,
+            lastClickedAt: event.timestamp,
+          } : entry),
           logSessions: {
             ...state.logSessions,
             [event.entryId]: {
@@ -296,13 +297,28 @@ export const useLauncherStore = create<LauncherStore>((set, get) => ({
         }
       }
       if (event.kind === 'finished') {
+        const status = event.status === 'success' ? 'success' : event.status === 'stopped' ? 'stopped' : 'failed'
         return {
+          runStates: {
+            ...state.runStates,
+            [event.entryId]: {
+              entryId: event.entryId,
+              status,
+              message: status === 'success' ? '执行成功' : status === 'stopped' ? '运行已终止' : '执行失败',
+              output: current.output,
+              error: event.error,
+              exitCode: event.exitCode,
+              startedAt: current.startedAt,
+              endedAt: event.timestamp,
+              durationMs: event.durationMs,
+            },
+          },
           logSessions: {
             ...state.logSessions,
             [event.entryId]: {
               ...current,
               entryName: event.entryName || current.entryName,
-              status: event.status === 'success' ? 'success' : event.status === 'stopped' ? 'stopped' : 'failed',
+              status,
               error: event.error,
               exitCode: event.exitCode,
               endedAt: event.timestamp,

@@ -16,6 +16,7 @@ export interface Entry {
     "workingDirectory": string;
     "arguments": string;
     "showTerminal": boolean;
+    "allowRemote": boolean;
     "sortOrder": number;
     "clickCount": number;
     "lastClickedAt": string;
@@ -31,6 +32,7 @@ export interface EntryInput {
     "workingDirectory": string;
     "arguments": string;
     "showTerminal": boolean;
+    "allowRemote": boolean;
 }
 
 export interface ExecutionEvent {
@@ -70,6 +72,24 @@ export interface Group {
 export interface GroupInput {
     "name": string;
     "icon": string;
+}
+
+export interface RemoteAddress {
+    "ip": string;
+    "interface": string;
+    "network": string;
+}
+
+export interface RemoteConsoleState {
+    "addresses": RemoteAddress[] | null;
+    "endpoints": RemoteEndpoint[] | null;
+    "accessCodeMode": string;
+}
+
+export interface RemoteEndpoint {
+    "url": string;
+    "accessCode": string;
+    "network": string;
 }
 
 export interface Setting {

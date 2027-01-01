@@ -72,6 +72,9 @@ func TestExistingDatabaseGainsClickStatistics(t *testing.T) {
 	if entry.ClickCount != 0 || entry.LastClickedAt != "" {
 		t.Fatalf("unexpected migrated statistics: %#v", entry)
 	}
+	if entry.AllowRemote {
+		t.Fatal("existing entries must not be shared by default")
+	}
 
 	result := service.ExecuteEntry(1)
 	if result.Status != "success" {

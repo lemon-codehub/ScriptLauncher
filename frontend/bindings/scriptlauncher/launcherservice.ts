@@ -29,6 +29,10 @@ export function ExecuteEntry(id: number): $CancellablePromise<$models.ExecutionR
     return $Call.ByID(2011178608, id);
 }
 
+export function GetRemoteConsoleState(): $CancellablePromise<$models.RemoteConsoleState> {
+    return $Call.ByID(2922208763);
+}
+
 export function GetState(): $CancellablePromise<$models.AppState> {
     return $Call.ByID(1375495228);
 }
@@ -61,11 +65,23 @@ export function SelectScript(): $CancellablePromise<string> {
     return $Call.ByID(1468992558);
 }
 
+export function SetRemoteAccessCodeMode(mode: string): $CancellablePromise<void> {
+    return $Call.ByID(763429281, mode);
+}
+
+export function StartRemoteConsole(addresses: string[] | null, port: number): $CancellablePromise<$models.RemoteEndpoint[] | null> {
+    return $Call.ByID(528974630, addresses, port);
+}
+
 /**
  * StopEntry terminates the running process and all child processes started by it.
  */
 export function StopEntry(entryID: number): $CancellablePromise<void> {
     return $Call.ByID(521342631, entryID);
+}
+
+export function StopRemoteConsole(): $CancellablePromise<void> {
+    return $Call.ByID(1253319780);
 }
 
 export function UpdateEntry(id: number, input: $models.EntryInput): $CancellablePromise<$models.Entry> {

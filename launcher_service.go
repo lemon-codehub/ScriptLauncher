@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
+	"path/filepath"
 	"strings"
 	"sync"
 	"time"
@@ -17,7 +18,9 @@ type LauncherService struct {
 	app           *application.App
 	executionsMu  sync.Mutex
 	executions    map[int64]*runningExecution
+	closing       bool
 	notifications *executionNotifications
+	remote        remoteConsole
 }
 
 func NewLauncherService() (*LauncherService, error) {
@@ -53,6 +56,7 @@ func (s *LauncherService) ServiceStartup(ctx context.Context, options applicatio
 
 //wails:ignore
 func (s *LauncherService) ServiceShutdown() error {
+	s.StopRemoteConsole()
 	if s.notifications != nil {
 		s.notifications.shutdown()
 	}
@@ -60,6 +64,10 @@ func (s *LauncherService) ServiceShutdown() error {
 }
 
 func (s *LauncherService) close() error {
+	s.executionsMu.Lock()
+	s.closing = true
+	s.executionsMu.Unlock()
+	s.StopRemoteConsole()
 	s.stopAllExecutions()
 	if s.db == nil {
 		return nil
@@ -99,7 +107,7 @@ func (s *LauncherService) GetState() (AppState, error) {
 
 	entryRows, err := s.db.Query(`
 		SELECT id, group_id, name, icon, script_path, working_directory, arguments,
-		       show_terminal, sort_order, click_count, last_clicked_at, created_at, updated_at
+		       show_terminal, allow_remote, sort_order, click_count, last_clicked_at, created_at, updated_at
 		FROM entries ORDER BY group_id, sort_order, id
 	`)
 	if err != nil {
@@ -109,7 +117,7 @@ func (s *LauncherService) GetState() (AppState, error) {
 		var entry Entry
 		if err := entryRows.Scan(
 			&entry.ID, &entry.GroupID, &entry.Name, &entry.Icon, &entry.ScriptPath,
-			&entry.WorkingDirectory, &entry.Arguments, &entry.ShowTerminal, &entry.SortOrder,
+			&entry.WorkingDirectory, &entry.Arguments, &entry.ShowTerminal, &entry.AllowRemote, &entry.SortOrder,
 			&entry.ClickCount, &entry.LastClickedAt,
 			&entry.CreatedAt, &entry.UpdatedAt,
 		); err != nil {
@@ -190,6 +198,8 @@ func (s *LauncherService) UpdateGroup(id int64, input GroupInput) (Group, error)
 }
 
 func (s *LauncherService) DeleteGroup(id int64) error {
+	s.executionsMu.Lock()
+	defer s.executionsMu.Unlock()
 	result, err := s.db.Exec("DELETE FROM groups WHERE id = ?", id)
 	if err != nil {
 		return err
@@ -202,40 +212,52 @@ func (s *LauncherService) ReorderGroups(orderedIDs []int64) error {
 }
 
 func (s *LauncherService) CreateEntry(input EntryInput) (Entry, error) {
+	entry, _, err := s.createEntry(input, false)
+	return entry, err
+}
+
+func (s *LauncherService) createEntry(input EntryInput, reuseExisting bool) (Entry, bool, error) {
 	input, err := s.validateEntryInput(input)
 	if err != nil {
-		return Entry{}, err
-	}
-	var sortOrder int
-	if err := s.db.QueryRow(
-		"SELECT COALESCE(MAX(sort_order), -1) + 1 FROM entries WHERE group_id = ?", input.GroupID,
-	).Scan(&sortOrder); err != nil {
-		return Entry{}, err
+		return Entry{}, false, err
 	}
 	now := nowString()
-	result, err := s.db.Exec(`
+	var id int64
+	err = s.db.QueryRow(`
 		INSERT INTO entries(
 			group_id, name, icon, script_path, working_directory, arguments,
-			show_terminal, sort_order, created_at, updated_at
-		) VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+			show_terminal, allow_remote, sort_order, created_at, updated_at
+		)
+		SELECT ?, ?, ?, ?, ?, ?, ?, ?,
+		       (SELECT COALESCE(MAX(sort_order), -1) + 1 FROM entries WHERE group_id = ?), ?, ?
+		WHERE NOT ? OR NOT EXISTS (
+			SELECT 1 FROM entries WHERE group_id = ? AND name = ? AND script_path = ?
+			AND working_directory = ? AND arguments = ? AND show_terminal = ?
+		)
+		RETURNING id
 	`, input.GroupID, input.Name, input.Icon, input.ScriptPath, input.WorkingDirectory,
-		input.Arguments, input.ShowTerminal, sortOrder, now, now)
-	if err != nil {
-		return Entry{}, err
+		input.Arguments, input.ShowTerminal, input.AllowRemote, input.GroupID, now, now,
+		reuseExisting, input.GroupID, input.Name, input.ScriptPath, input.WorkingDirectory,
+		input.Arguments, input.ShowTerminal).Scan(&id)
+	created := err == nil
+	if reuseExisting && errors.Is(err, sql.ErrNoRows) {
+		err = s.db.QueryRow(`
+			SELECT id FROM entries WHERE group_id = ? AND name = ? AND script_path = ?
+			AND working_directory = ? AND arguments = ? AND show_terminal = ?
+			ORDER BY id LIMIT 1
+		`, input.GroupID, input.Name, input.ScriptPath, input.WorkingDirectory,
+			input.Arguments, input.ShowTerminal).Scan(&id)
 	}
-	id, err := result.LastInsertId()
 	if err != nil {
-		return Entry{}, err
+		return Entry{}, false, err
 	}
-	return Entry{
-		ID: id, GroupID: input.GroupID, Name: input.Name, Icon: input.Icon,
-		ScriptPath: input.ScriptPath, WorkingDirectory: input.WorkingDirectory,
-		Arguments: input.Arguments, ShowTerminal: input.ShowTerminal,
-		SortOrder: sortOrder, ClickCount: 0, LastClickedAt: "", CreatedAt: now, UpdatedAt: now,
-	}, nil
+	entry, err := s.getEntry(id)
+	return entry, created, err
 }
 
 func (s *LauncherService) UpdateEntry(id int64, input EntryInput) (Entry, error) {
+	s.executionsMu.Lock()
+	defer s.executionsMu.Unlock()
 	input, err := s.validateEntryInput(input)
 	if err != nil {
 		return Entry{}, err
@@ -260,10 +282,10 @@ func (s *LauncherService) UpdateEntry(id int64, input EntryInput) (Entry, error)
 	_, err = s.db.Exec(`
 		UPDATE entries SET
 			group_id = ?, name = ?, icon = ?, script_path = ?, working_directory = ?,
-			arguments = ?, show_terminal = ?, sort_order = ?, updated_at = ?
+			arguments = ?, show_terminal = ?, allow_remote = ?, sort_order = ?, updated_at = ?
 		WHERE id = ?
 	`, input.GroupID, input.Name, input.Icon, input.ScriptPath, input.WorkingDirectory,
-		input.Arguments, input.ShowTerminal, sortOrder, now, id)
+		input.Arguments, input.ShowTerminal, input.AllowRemote, sortOrder, now, id)
 	if err != nil {
 		return Entry{}, err
 	}
@@ -271,6 +293,8 @@ func (s *LauncherService) UpdateEntry(id int64, input EntryInput) (Entry, error)
 }
 
 func (s *LauncherService) DeleteEntry(id int64) error {
+	s.executionsMu.Lock()
+	defer s.executionsMu.Unlock()
 	result, err := s.db.Exec("DELETE FROM entries WHERE id = ?", id)
 	if err != nil {
 		return err
@@ -375,6 +399,9 @@ func (s *LauncherService) validateEntryInput(input EntryInput) (EntryInput, erro
 	if input.ScriptPath == "" {
 		return input, errors.New("脚本路径或命令不能为空")
 	}
+	if input.AllowRemote && !supportsRemoteExecution(input.ScriptPath, input.ShowTerminal) {
+		return input, errors.New("系统终端模式和 macOS App 不支持远程执行")
+	}
 	if input.Icon == "" {
 		input.Icon = "Terminal"
 	}
@@ -382,6 +409,10 @@ func (s *LauncherService) validateEntryInput(input EntryInput) (EntryInput, erro
 		return input, err
 	}
 	return input, nil
+}
+
+func supportsRemoteExecution(path string, showTerminal bool) bool {
+	return !showTerminal && !strings.EqualFold(filepath.Ext(path), ".app")
 }
 
 func (s *LauncherService) requireGroup(id int64) error {
@@ -399,11 +430,11 @@ func (s *LauncherService) getEntry(id int64) (Entry, error) {
 	var entry Entry
 	err := s.db.QueryRow(`
 		SELECT id, group_id, name, icon, script_path, working_directory, arguments,
-		       show_terminal, sort_order, click_count, last_clicked_at, created_at, updated_at
+		       show_terminal, allow_remote, sort_order, click_count, last_clicked_at, created_at, updated_at
 		FROM entries WHERE id = ?
 	`, id).Scan(
 		&entry.ID, &entry.GroupID, &entry.Name, &entry.Icon, &entry.ScriptPath,
-		&entry.WorkingDirectory, &entry.Arguments, &entry.ShowTerminal,
+		&entry.WorkingDirectory, &entry.Arguments, &entry.ShowTerminal, &entry.AllowRemote,
 		&entry.SortOrder, &entry.ClickCount, &entry.LastClickedAt,
 		&entry.CreatedAt, &entry.UpdatedAt,
 	)

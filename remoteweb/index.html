@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+    <meta name="color-scheme" content="light dark">
+    <title>远程控制台 · Script Launcher</title>
+    <link rel="icon" type="image/png" href="/logo.png">
+    <link rel="stylesheet" href="/console.css">
+    <script src="/console.js" defer></script>
+  </head>
+  <body>
+    <header class="topbar">
+      <div class="shell bar-inner">
+        <div class="brand">
+          <img src="/logo.png" alt="" width="36" height="36">
+          <span>Script Launcher</span>
+        </div>
+        <div id="session" class="session" hidden>
+          <span id="connection" class="connection" role="status">已连接</span>
+          <button id="logout" class="button subtle" type="button">退出</button>
+        </div>
+      </div>
+    </header>
+    <main class="shell">
+      <section id="login" class="login">
+        <div class="login-heading">
+          <p id="login-host" class="host"></p>
+          <h1>远程控制台</h1>
+          <p>在桌面端打开远程控制台，复制此地址的访问码。</p>
+        </div>
+        <div class="panel login-panel">
+          <form id="login-form" method="post">
+            <label for="access-code">访问码</label>
+            <div class="code-field">
+              <input id="access-code" type="password" required maxlength="64" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="粘贴访问码">
+              <button id="toggle-code" class="button subtle" type="button" aria-controls="access-code" aria-pressed="false">显示</button>
+            </div>
+            <p id="login-error" class="error" role="alert" hidden></p>
+            <button id="connect" class="button primary" type="submit">连接控制台<span aria-hidden="true">↗</span></button>
+          </form>
+        </div>
+      </section>
+      <div id="console" class="console" data-view="tasks" hidden>
+        <div class="workspace-title">
+          <h1>远程控制台</h1>
+          <span id="workspace-host" class="host"></span>
+        </div>
+        <nav class="mobile-nav" aria-label="控制台视图">
+          <button id="show-tasks" class="button" type="button" aria-controls="tasks" aria-pressed="true">任务</button>
+          <button id="show-logs" class="button" type="button" aria-controls="execution" aria-pressed="false">日志 <span id="running-indicator" aria-label="任务运行中" hidden></span></button>
+        </nav>
+        <div class="workspace">
+          <section id="tasks" class="panel tasks" aria-labelledby="tasks-title">
+            <div class="section-heading">
+              <div class="heading-label"><h2 id="tasks-title">任务</h2><span id="task-count" class="count"></span></div>
+              <button id="refresh" class="button subtle" type="button"><span aria-hidden="true">↻</span>刷新</button>
+            </div>
+            <div id="search" class="search" hidden>
+              <label for="task-search" class="sr-only">搜索任务</label>
+              <input id="task-search" type="search" placeholder="搜索任务或分组" autocomplete="off">
+              <span class="search-icon" aria-hidden="true"></span>
+            </div>
+            <p id="task-error" class="error" role="alert" hidden></p>
+            <div id="empty" class="empty" hidden>
+              <strong id="empty-title"></strong>
+              <p id="empty-description"></p>
+            </div>
+            <div id="task-list" class="task-list"></div>
+          </section>
+          <section id="execution" class="panel execution" aria-labelledby="execution-title">
+            <div class="section-heading log-heading">
+              <div class="execution-heading">
+                <h2 id="execution-title" tabindex="-1">执行日志</h2>
+                <p id="status" class="execution-meta" role="status" hidden><span id="run-status" class="badge"></span><span id="run-details"></span></p>
+              </div>
+              <div class="execution-actions">
+                <button id="copy-log" class="button subtle" type="button" hidden>复制日志</button>
+                <button id="stop" class="button danger" type="button" hidden><span aria-hidden="true" class="stop-icon"></span>停止任务</button>
+              </div>
+            </div>
+            <p id="log-error" class="error" role="alert" hidden></p>
+            <div id="terminal" class="terminal">
+              <div class="terminal-bar"><span class="prompt" aria-hidden="true">›_</span>任务输出</div>
+              <div id="log-empty" class="log-empty"><p>运行任务或选择「查看日志」</p></div>
+              <pre id="log" class="log" tabindex="0" aria-label="任务输出" hidden></pre>
+              <button id="jump-end" class="button jump-end" type="button" hidden>↓ 最新输出</button>
+            </div>
+            <p id="copy-notice" class="sr-only" role="status"></p>
+          </section>
+        </div>
+      </div>
+    </main>
+  </body>
+</html>

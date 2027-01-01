@@ -18,6 +18,7 @@ const emptyForm: EntryInput = {
   workingDirectory: '',
   arguments: '',
   showTerminal: false,
+  allowRemote: false,
 }
 
 export function EntryDialog({
@@ -50,6 +51,7 @@ export function EntryDialog({
         workingDirectory: entry.workingDirectory,
         arguments: entry.arguments,
         showTerminal: entry.showTerminal,
+        allowRemote: entry.allowRemote,
       })
     } else {
       setForm({ ...emptyForm, groupId: defaultGroupID || groups[0]?.id || 0 })
@@ -58,8 +60,14 @@ export function EntryDialog({
   }, [open, entry, defaultGroupID, groups])
 
   const update = <K extends keyof EntryInput>(key: K, value: EntryInput[K]) => {
-    setForm((current) => ({ ...current, [key]: value }))
+    setForm((current) => {
+      const next = { ...current, [key]: value }
+      if (next.showTerminal || /\.app$/i.test(next.scriptPath.trim())) next.allowRemote = false
+      return next
+    })
   }
+
+  const canRunRemotely = !form.showTerminal && !/\.app$/i.test(form.scriptPath.trim())
 
   const pickScript = async () => {
     try {
@@ -166,7 +174,15 @@ export function EntryDialog({
               <p className="text-sm font-medium text-slate-800 dark:text-slate-200">在终端中显示</p>
               <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">开启后会调用系统终端并保留脚本输出。</p>
             </div>
-            <Switch checked={form.showTerminal} onCheckedChange={(checked) => update('showTerminal', checked)} />
+            <Switch aria-label="在终端中显示" checked={form.showTerminal} onCheckedChange={(checked) => update('showTerminal', checked)} />
+          </div>
+
+          <div className="flex items-center justify-between gap-3 rounded-xl border border-slate-200 bg-slate-50/70 px-4 py-3 dark:border-slate-700 dark:bg-slate-800/70">
+            <div>
+              <p className="text-sm font-medium text-slate-800 dark:text-slate-200">允许远程执行</p>
+              <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">{canRunRemotely ? '登录 Web 控制台后可以运行此入口、查看日志和停止任务。' : '系统终端模式和 macOS App 不支持远程执行。'}</p>
+            </div>
+            <Switch aria-label="允许远程执行" disabled={!canRunRemotely} checked={form.allowRemote} onCheckedChange={(checked) => update('allowRemote', checked)} />
           </div>
 
           {error && <p className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-600 dark:bg-red-500/10 dark:text-red-400">{error}</p>}

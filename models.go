@@ -18,6 +18,7 @@ type Entry struct {
 	WorkingDirectory string `json:"workingDirectory"`
 	Arguments        string `json:"arguments"`
 	ShowTerminal     bool   `json:"showTerminal"`
+	AllowRemote      bool   `json:"allowRemote"`
 	SortOrder        int    `json:"sortOrder"`
 	ClickCount       int64  `json:"clickCount"`
 	LastClickedAt    string `json:"lastClickedAt"`
@@ -49,6 +50,7 @@ type EntryInput struct {
 	WorkingDirectory string `json:"workingDirectory"`
 	Arguments        string `json:"arguments"`
 	ShowTerminal     bool   `json:"showTerminal"`
+	AllowRemote      bool   `json:"allowRemote"`
 }
 
 type ExecutionResult struct {

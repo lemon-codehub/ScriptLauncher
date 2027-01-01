@@ -1,4 +1,4 @@
-import { AlertCircle, ArrowDownWideNarrow, CheckCircle2, Command, LoaderCircle, Plus, Search, TerminalSquare, X } from 'lucide-react'
+import { AlertCircle, ArrowDownWideNarrow, CheckCircle2, Command, LoaderCircle, Network, Plus, RefreshCw, Search, TerminalSquare, X } from 'lucide-react'
 import { Events } from '@wailsio/runtime'
 import { useEffect, useMemo, useState } from 'react'
 import { Route, Routes } from 'react-router-dom'
@@ -8,6 +8,7 @@ import { EntryDialog } from './components/EntryDialog'
 import { EntryGrid } from './components/EntryGrid'
 import { ExecutionLogPanel } from './components/ExecutionLogPanel'
 import { GroupDialog } from './components/GroupDialog'
+import { RemoteConsoleDialog } from './components/RemoteConsoleDialog'
 import { Sidebar } from './components/Sidebar'
 import { Button } from './components/ui/button'
 import { cn } from './lib/utils'
@@ -33,6 +34,7 @@ function LauncherPage() {
   })
   const [groupDialog, setGroupDialog] = useState<{ open: boolean; group?: Group | null }>({ open: false })
   const [entryDialog, setEntryDialog] = useState<{ open: boolean; entry?: Entry | null }>({ open: false })
+  const [remoteDialogOpen, setRemoteDialogOpen] = useState(false)
   const [deleteTarget, setDeleteTarget] = useState<{ type: 'group'; value: Group } | { type: 'entry'; value: Entry } | null>(null)
 
   useEffect(() => { load() }, [load])
@@ -99,12 +101,12 @@ function LauncherPage() {
       />
 
       <main className="flex min-w-0 flex-1 flex-col">
-        <header className="flex h-[78px] shrink-0 items-end border-b border-slate-300/80 bg-[#e7edf4]/95 px-8 pb-4 pt-3 backdrop-blur transition-colors dark:border-slate-700/70 dark:bg-[#151e2e]/95">
-          <div>
-            <h1 className="text-xl font-semibold tracking-tight">{pageTitle}</h1>
+        <header className="flex h-[78px] shrink-0 items-end gap-3 border-b border-slate-300/80 bg-[#e7edf4]/95 px-5 pb-4 pt-3 backdrop-blur transition-colors dark:border-slate-700/70 dark:bg-[#151e2e]/95 min-[1024px]:px-8">
+          <div className="min-w-0">
+            <h1 className="truncate text-xl font-semibold tracking-tight" title={pageTitle}>{pageTitle}</h1>
             <p className="mt-0.5 text-xs text-slate-400 dark:text-slate-500">{filteredEntries.length} 个入口</p>
           </div>
-          <div className="ml-auto flex items-center gap-3">
+          <div className="ml-auto flex shrink-0 items-center gap-2 min-[1024px]:gap-3">
             {selectedGroupID === null && (
               <div className="relative">
                 <ArrowDownWideNarrow className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-slate-400 dark:text-slate-500" />
@@ -126,13 +128,15 @@ function LauncherPage() {
             <div className="relative">
               <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-slate-400 dark:text-slate-500" />
               <input
-                className="h-10 w-[clamp(160px,22vw,256px)] rounded-xl border border-slate-300 bg-[#f2f5f8]/80 pl-9 pr-9 text-sm outline-none transition placeholder:text-slate-400 focus:border-sky-400 focus:bg-[#f6f8fa] focus:ring-2 focus:ring-sky-500/10 dark:border-slate-700 dark:bg-slate-800/70 dark:text-slate-100 dark:placeholder:text-slate-500 dark:focus:border-sky-500 dark:focus:bg-slate-800"
+                className="h-10 w-[clamp(144px,19vw,256px)] rounded-xl border border-slate-300 bg-[#f2f5f8]/80 pl-9 pr-9 text-sm outline-none transition placeholder:text-slate-400 focus:border-sky-400 focus:bg-[#f6f8fa] focus:ring-2 focus:ring-sky-500/10 dark:border-slate-700 dark:bg-slate-800/70 dark:text-slate-100 dark:placeholder:text-slate-500 dark:focus:border-sky-500 dark:focus:bg-slate-800"
                 value={search}
                 onChange={(event) => setSearch(event.target.value)}
                 placeholder="搜索名称、路径或参数"
               />
               {search && <button onClick={() => setSearch('')} className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-700 dark:text-slate-500 dark:hover:text-slate-200"><X className="size-4" /></button>}
             </div>
+            <Button variant="ghost" size="icon" aria-label="刷新入口" title="刷新入口（包含命令行新增）" disabled={loading} onClick={load}><RefreshCw className="size-4" /></Button>
+            <Button variant="secondary" size="icon" aria-label="远程控制台" title="远程控制台" onClick={() => setRemoteDialogOpen(true)}><Network className="size-4" /></Button>
             <Button disabled={!canCreateEntry} onClick={() => setEntryDialog({ open: true })}><Plus className="size-4" />新增入口</Button>
           </div>
         </header>
@@ -188,6 +192,7 @@ function LauncherPage() {
 
       <GroupDialog open={groupDialog.open} onOpenChange={(open) => setGroupDialog((state) => ({ ...state, open }))} group={groupDialog.group} />
       <EntryDialog open={entryDialog.open} onOpenChange={(open) => setEntryDialog((state) => ({ ...state, open }))} entry={entryDialog.entry} defaultGroupID={selectedGroupID ?? undefined} />
+      <RemoteConsoleDialog open={remoteDialogOpen} onOpenChange={setRemoteDialogOpen} />
       <ConfirmDialog
         open={deleteTarget !== null}
         onOpenChange={(open) => !open && setDeleteTarget(null)}

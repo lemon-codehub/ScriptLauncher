@@ -20,6 +20,7 @@ const maxExecutionOutput = 12 * 1024
 type runningExecution struct {
 	cmd  *exec.Cmd
 	done chan struct{}
+	emit func(ExecutionEvent)
 
 	mu            sync.Mutex
 	stopRequested bool
@@ -37,23 +38,39 @@ func (execution *runningExecution) wasStopRequested() bool {
 	return execution.stopRequested
 }
 
-func (s *LauncherService) ExecuteEntry(id int64) (result ExecutionResult) {
-	started := time.Now()
+func (s *LauncherService) ExecuteEntry(id int64) ExecutionResult {
+	entry, err := s.getEntry(id)
+	if err != nil {
+		return rejectedExecution(id, err)
+	}
+	running, err := s.reserveExecution(id)
+	if err != nil {
+		return rejectedExecution(id, err)
+	}
+	return s.execute(entry, running, s.emitExecutionEvent, nil)
+}
+
+func rejectedExecution(id int64, err error) ExecutionResult {
+	now := nowString()
+	return ExecutionResult{EntryID: id, Status: "failed", ExitCode: -1, Message: "无法启动", Error: err.Error(), StartedAt: now, EndedAt: now}
+}
+
+func (s *LauncherService) execute(entry Entry, running *runningExecution, emit func(ExecutionEvent), remote *remoteListener) (result ExecutionResult) {
+	id, started := entry.ID, time.Now()
+	defer s.finishExecution(id, running)
 	result = ExecutionResult{
 		EntryID:   id,
 		Status:    "failed",
 		ExitCode:  -1,
 		StartedAt: started.UTC().Format(time.RFC3339Nano),
 	}
-	entryName := ""
-	externalTerminal := false
 	defer func() {
 		ended := time.Now()
 		result.EndedAt = ended.UTC().Format(time.RFC3339Nano)
 		result.DurationMS = ended.Sub(started).Milliseconds()
-		s.emitExecutionEvent(ExecutionEvent{
+		emit(ExecutionEvent{
 			EntryID:    id,
-			EntryName:  entryName,
+			EntryName:  entry.Name,
 			Kind:       "finished",
 			Stream:     "system",
 			Status:     result.Status,
@@ -62,25 +79,17 @@ func (s *LauncherService) ExecuteEntry(id int64) (result ExecutionResult) {
 			Timestamp:  result.EndedAt,
 			DurationMS: result.DurationMS,
 		})
-		if s.notifications != nil && !(externalTerminal && result.Status == "success") {
-			s.notifications.notifyCompletion(entryName, result)
+		if s.notifications != nil && !(entry.ShowTerminal && result.Status == "success") {
+			s.notifications.notifyCompletion(entry.Name, result)
 		}
 	}()
 
-	entry, err := s.getEntry(id)
-	if err != nil {
-		result.Error = err.Error()
-		result.Message = "执行失败"
-		return
-	}
-	entryName = entry.Name
-	externalTerminal = entry.ShowTerminal
 	if err := s.recordEntryClick(id, result.StartedAt); err != nil {
 		result.Error = err.Error()
 		result.Message = "记录点击失败"
 		return
 	}
-	s.emitExecutionEvent(ExecutionEvent{
+	emit(ExecutionEvent{
 		EntryID:   id,
 		EntryName: entry.Name,
 		Kind:      "started",
@@ -102,7 +111,7 @@ func (s *LauncherService) ExecuteEntry(id int64) (result ExecutionResult) {
 			result.Message = "打开终端失败"
 			return
 		}
-		s.emitExecutionEvent(ExecutionEvent{
+		emit(ExecutionEvent{
 			EntryID:   id,
 			EntryName: entry.Name,
 			Kind:      "output",
@@ -120,19 +129,22 @@ func (s *LauncherService) ExecuteEntry(id int64) (result ExecutionResult) {
 	var output tailBuffer
 	cmd.Stdout = &executionStreamWriter{
 		entryID: id, entryName: entry.Name, stream: "stdout",
-		output: &output, emit: s.emitExecutionEvent,
+		output: &output, emit: emit,
 	}
 	cmd.Stderr = &executionStreamWriter{
 		entryID: id, entryName: entry.Name, stream: "stderr",
-		output: &output, emit: s.emitExecutionEvent,
+		output: &output, emit: emit,
 	}
-	running, err := s.startExecution(id, cmd)
-	if err != nil {
+	if err := s.startExecution(entry, running, cmd, emit, remote); err != nil {
+		if errors.Is(err, errExecutionCancelled) {
+			result.Status = "stopped"
+			result.Message = "运行已终止"
+			return
+		}
 		result.Error = err.Error()
 		result.Message = "无法启动"
 		return
 	}
-	defer s.finishExecution(id, running)
 
 	err = cmd.Wait()
 	result.Output = strings.TrimSpace(output.String())
@@ -161,20 +173,42 @@ func (s *LauncherService) ExecuteEntry(id int64) (result ExecutionResult) {
 	return
 }
 
-func (s *LauncherService) startExecution(entryID int64, cmd *exec.Cmd) (*runningExecution, error) {
-	configureCommandForTermination(cmd)
+var errExecutionCancelled = errors.New("任务已取消")
 
+func (s *LauncherService) reserveExecution(entryID int64) (*runningExecution, error) {
 	s.executionsMu.Lock()
 	defer s.executionsMu.Unlock()
+	if s.closing {
+		return nil, errExecutionCancelled
+	}
 	if _, exists := s.executions[entryID]; exists {
 		return nil, errors.New("该入口正在运行，请先终止当前进程")
 	}
-	if err := cmd.Start(); err != nil {
-		return nil, err
-	}
-	running := &runningExecution{cmd: cmd, done: make(chan struct{})}
+	running := &runningExecution{done: make(chan struct{})}
 	s.executions[entryID] = running
 	return running, nil
+}
+
+func (s *LauncherService) startExecution(entry Entry, running *runningExecution, cmd *exec.Cmd, emit func(ExecutionEvent), remote *remoteListener) error {
+	configureCommandForTermination(cmd)
+	s.executionsMu.Lock()
+	defer s.executionsMu.Unlock()
+	if s.closing || running.wasStopRequested() || (remote != nil && remote.closed.Load()) {
+		return errExecutionCancelled
+	}
+	if remote != nil {
+		current, err := s.getEntry(entry.ID)
+		if err != nil || !current.AllowRemote || !supportsRemoteExecution(current.ScriptPath, current.ShowTerminal) ||
+			current.ScriptPath != entry.ScriptPath || current.WorkingDirectory != entry.WorkingDirectory || current.Arguments != entry.Arguments {
+			return errors.New("远程授权或脚本配置已更改，请重新选择任务")
+		}
+	}
+	if err := cmd.Start(); err != nil {
+		return err
+	}
+	running.cmd = cmd
+	running.emit = emit
+	return nil
 }
 
 func (s *LauncherService) finishExecution(entryID int64, running *runningExecution) {
@@ -188,24 +222,36 @@ func (s *LauncherService) finishExecution(entryID int64, running *runningExecuti
 
 // StopEntry terminates the running process and all child processes started by it.
 func (s *LauncherService) StopEntry(entryID int64) error {
+	return s.stopExecution(entryID, nil)
+}
+
+func (s *LauncherService) stopExecution(entryID int64, expected *runningExecution) error {
 	s.executionsMu.Lock()
 	running := s.executions[entryID]
-	if running == nil {
+	if running == nil || (expected != nil && running != expected) {
 		s.executionsMu.Unlock()
 		return errors.New("该入口当前没有运行中的进程")
 	}
+	if running.wasStopRequested() {
+		s.executionsMu.Unlock()
+		return nil
+	}
 	running.requestStop()
+	cmd := running.cmd
+	emit := running.emit
 	s.executionsMu.Unlock()
 
-	s.emitExecutionEvent(ExecutionEvent{
-		EntryID:   entryID,
-		Kind:      "output",
-		Stream:    "system",
-		Text:      "正在终止进程…\n",
-		Status:    "running",
-		Timestamp: nowString(),
+	if cmd == nil {
+		return nil
+	}
+	emit(ExecutionEvent{
+		EntryID: entryID, Kind: "output", Stream: "system", Status: "running",
+		Text: "正在终止进程…\n", Timestamp: nowString(),
 	})
-	if err := terminateCommand(running.cmd, running.done); err != nil {
+	if err := terminateCommand(cmd, running.done); err != nil {
+		running.mu.Lock()
+		running.stopRequested = false
+		running.mu.Unlock()
 		return fmt.Errorf("终止进程失败: %w", err)
 	}
 	return nil

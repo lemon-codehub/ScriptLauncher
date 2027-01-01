@@ -74,6 +74,7 @@ CREATE TABLE IF NOT EXISTS entries (
 	working_directory TEXT NOT NULL DEFAULT '',
 	arguments TEXT NOT NULL DEFAULT '',
 	show_terminal INTEGER NOT NULL DEFAULT 0,
+	allow_remote INTEGER NOT NULL DEFAULT 0,
 	sort_order INTEGER NOT NULL DEFAULT 0,
 	click_count INTEGER NOT NULL DEFAULT 0,
 	last_clicked_at TEXT NOT NULL DEFAULT '',
@@ -89,6 +90,11 @@ CREATE TABLE IF NOT EXISTS settings (
 	key TEXT PRIMARY KEY,
 	value TEXT NOT NULL
 );
+
+CREATE TABLE IF NOT EXISTS remote_access_codes (
+	network TEXT PRIMARY KEY,
+	access_code TEXT NOT NULL
+);
 `
 	if _, err := db.Exec(schema); err != nil {
 		return fmt.Errorf("创建数据库表失败: %w", err)
@@ -100,6 +106,9 @@ CREATE TABLE IF NOT EXISTS settings (
 		return err
 	}
 	if err := ensureColumn(db, "entries", "last_clicked_at", "TEXT NOT NULL DEFAULT ''"); err != nil {
+		return err
+	}
+	if err := ensureColumn(db, "entries", "allow_remote", "INTEGER NOT NULL DEFAULT 0"); err != nil {
 		return err
 	}
 	if _, err := db.Exec("CREATE INDEX IF NOT EXISTS idx_entries_click_count ON entries(click_count DESC, last_clicked_at DESC, id)"); err != nil {

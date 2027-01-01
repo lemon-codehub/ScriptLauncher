@@ -14,5 +14,8 @@ export type {
     ExecutionResult,
     Group,
     GroupInput,
+    RemoteAddress,
+    RemoteConsoleState,
+    RemoteEndpoint,
     Setting
 } from "./models.js";
