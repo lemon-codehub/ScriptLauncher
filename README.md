@@ -1,91 +1,106 @@
-# Script Launcher
-
+<p align="center"><img src="docs/images/logo.png" width="100" height="100" alt="Script Launcher"></p>
+<h1 align="center">Script Launcher</h1>
+<p align="center"><strong>把常用命令变成卡片，把一串操作变成一个快捷键。</strong><br>Local-first script launcher for macOS and Windows.</p>
 <p align="center">
-  <img src="frontend/public/script-launcher-logo.png" width="88" alt="Script Launcher logo" />
+  <a href="https://lemon-codehub.github.io/ScriptLauncher/">官网</a> ·
+  <a href="https://github.com/lemon-codehub/ScriptLauncher/releases/latest">下载最新版</a> ·
+  <a href="#快速上手">快速上手</a> ·
+  <a href="https://github.com/lemon-codehub/ScriptLauncher/issues">反馈问题</a>
 </p>
 
-<p align="center"><strong>把终端里重复输入的命令，变成一次点击。</strong><br />A lightweight, local-first desktop launcher for scripts and commands.</p>
+![Script Launcher 彩色卡片与并行开发环境日志](docs/images/mygo-desktop.png)
 
-<p align="center">
-  <a href="https://github.com/lemon-codehub/ScriptLauncher/actions/workflows/ci.yml"><img src="https://github.com/lemon-codehub/ScriptLauncher/actions/workflows/ci.yml/badge.svg" alt="CI" /></a>
-  <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-blue.svg" alt="MIT license" /></a>
-  <img src="https://img.shields.io/badge/platform-macOS%20%7C%20Windows-lightgrey" alt="macOS and Windows" />
-</p>
+每天开工，点一下「启动开发环境」，前端和接口服务同时启动。准备发预览时，按一个快捷键，让测试、构建和部署依次执行。离开电脑，也能在手机上查看允许远程执行的任务。
 
-[产品介绍与下载](https://lemontree.one/script_launcher/) · [GitHub Releases](https://github.com/lemon-codehub/ScriptLauncher/releases) · [问题反馈](https://github.com/lemon-codehub/ScriptLauncher/issues)
-
-## MyGo 原生桌面预览
-
-![Script Launcher 界面：分组管理、脚本入口与实时执行日志](docs/images/mygo-desktop.png)
-
-[深色模式](docs/images/mygo-dark.png) · [入口配色与编辑](docs/images/mygo-editor.png)
-
-## 为什么做这个工具？
-
-启动开发服务、构建项目、部署应用、备份数据库……这些命令常常散落在终端历史和不同目录中。Script Launcher 将它们整理成可搜索、可分组的入口，保留现有脚本，一键运行并实时查看输出。
-
-无需账户，入口、分组和设置保存在本地 SQLite 数据库。脚本使用你电脑已有的解释器和开发环境。
-
-## 功能
-
-- **分组与入口管理**：新增、编辑、删除、拖拽排序，以及跨分组移动。
-- **一键执行**：Shell、Python、Node.js、PowerShell、Batch、EXE、macOS App 和 PATH 中的命令。
-- **实时执行日志**：底部固定日志面板，可拖动调整高度、切换任务、清空显示。
-- **终止运行**：后台任务运行期间可终止其进程组；结束后显示“已终止”，日志保留。
-- **任务完成通知**：切换到其他应用、隐藏或最小化窗口后，后台任务成功或失败时发送系统通知，点击通知返回对应执行日志。
-- **远程控制台**：通过 Tailscale 或局域网，在手机或电脑浏览器中运行授权脚本、查看实时日志和停止任务。
-- **常用入口优先**：点击统计、使用频率排序、名称/路径/参数搜索。
-- **自定义图标**：可搜索的 Lucide 图标、Emoji 选择器和自定义图片。
-- **配置与外观**：工作目录、启动参数、系统终端模式，10 种卡片颜色，以及浅色/深色/跟随系统主题。
-- **本地工具整合**：从入口菜单在文件管理器中打开对应位置。
-
-> 当前分支使用 MyGo 原生绘制，已发布的旧版安装包仍可能是 Wails 版本。
+**v0.0.4** 使用 MyGo 原生桌面界面。无需注册，脚本在本机运行，配置保存在本地 SQLite。喜欢这个项目，可以在 [GitHub 仓库](https://github.com/lemon-codehub/ScriptLauncher) 右上角点亮 **Star**。
 
 ## 下载与安装
 
-在[介绍页](https://lemontree.one/script_launcher/)或 [Releases](https://github.com/lemon-codehub/ScriptLauncher/releases) 选择与你电脑匹配的包：
-
-| 系统 | 下载架构 | 产物 |
+| 系统 | 下载 v0.0.4 | 安装方式 |
 | --- | --- | --- |
-| macOS，Apple Silicon（M 系列） | arm64 | DMG |
-| macOS，Intel | amd64（即 x86_64） | DMG |
-| Windows 10 / 11，64 位 | amd64（即 x64） | EXE |
+| macOS 13+ · Apple 芯片（M 系列） | [Apple Silicon DMG](https://github.com/lemon-codehub/ScriptLauncher/releases/download/v0.0.4/ScriptLauncher-0.0.4-macos-arm64.dmg) | 打开后将应用拖入「应用程序」 |
+| macOS 13+ · Intel | [Intel DMG](https://github.com/lemon-codehub/ScriptLauncher/releases/download/v0.0.4/ScriptLauncher-0.0.4-macos-amd64.dmg) | 打开后将应用拖入「应用程序」 |
+| Windows 10 / 11 · x64 | [安装版 EXE](https://github.com/lemon-codehub/ScriptLauncher/releases/download/v0.0.4/ScriptLauncher-0.0.4-windows-amd64-setup.exe) · [便携版 EXE](https://github.com/lemon-codehub/ScriptLauncher/releases/download/v0.0.4/ScriptLauncher-0.0.4-windows-amd64.exe) | 按向导安装，或直接运行便携版 |
 
-macOS 打开 DMG 后，将 `Script Launcher.app` 拖入“应用程序”。本分支要求 macOS 13 或更高版本。Windows 直接运行 EXE，桌面界面无需 WebView2。
+文件均来自 [GitHub Release](https://github.com/lemon-codehub/ScriptLauncher/releases/tag/v0.0.4)。升级前请先停止运行中的任务并退出旧版，建议备份配置。macOS 包使用 ad-hoc 签名，未经 Apple 公证。Windows 包没有 Authenticode 签名。请核对来源和 [SHA-256 校验值](https://github.com/lemon-codehub/ScriptLauncher/releases/download/v0.0.4/SHA256SUMS.txt)。
 
-当前自动构建的 macOS 包使用 ad-hoc 签名，未经 Apple 公证；Windows 包也没有 Authenticode 签名，系统可能显示安全提示。请核对下载来源和 SHA-256，只运行你信任的程序；不要全局关闭系统安全机制。
+## 快速上手
 
-## 使用方法
+1. **建个入口**。把脚本拖进窗口，或点「新增入口」填写命令、工作目录和参数。临时命令可直接写在「内联脚本片段」，例如 `echo "Hello, Script Launcher"`。
+2. **点卡片运行**。在底部切换日志标签，选中需要的输出按 Cmd/Ctrl + C 复制。后台任务可直接停止，也可以从菜单栏或系统托盘管理。
+3. **组合多个入口**。选择「新增入口 → 组合工作流」，添加步骤并调整顺序。串行默认遇到错误即停止，也可选择继续。并行适合同时启动多个服务。
+4. **绑定全局快捷键**。在入口编辑页录制组合键。应用运行期间，在其他软件中按下也能执行，任务已在运行时会打开对应日志。
 
-1. 创建分组，例如“开发”“服务器”“日常工具”。
-2. 新增入口，选择脚本或程序，按需填写工作目录和参数。
-3. 点击卡片运行，在底部查看 stdout、stderr、退出码和耗时。
-4. 要结束后台任务，选择对应执行日志，点击右侧的 **停止运行**，也可点击运行中卡片右上角的方形停止按钮。
+## 实际界面
+
+截图来自应用的真实界面，使用独立的演示数据。点击图片可查看原图。
+
+<table>
+<tr><td width="50%"><strong>串行工作流</strong><br>先测试，再构建，最后部署。各步骤复用现有入口。<br><a href="docs/images/mygo-editor.png"><img src="docs/images/mygo-editor.png" alt="工作流步骤编排及全局快捷键"></a></td>
+<td width="50%"><strong>深色列表与多标签日志</strong><br>一眼看清命令、运行状态和退出码，随时切换任务。<br><a href="docs/images/mygo-dark.png"><img src="docs/images/mygo-dark.png" alt="深色列表与测试结果"></a></td></tr>
+</table>
+
+<img align="right" width="218" src="docs/images/remote.png" alt="手机远程控制台">
+
+### 手机也能控制电脑上的任务
+
+选择允许远程执行的入口，在设置里开启远程控制台。手机通过局域网或 Tailscale 扫码连接，就能按分组浏览、运行脚本、查看输出或停止任务。远程访问默认关闭。
+
+### 更多用法
+
+- **管理脚本库**。卡片和列表自由切换，支持拖拽排序、分组、复制入口、使用频率排序和搜索。可选 10 种配色、Lucide 图标、Emoji 或自定义图片。
+- **按项目设置环境**。同一条命令可以搭配不同的工作目录、参数和环境变量。支持 Shell、Python、Node.js、PowerShell、批处理、EXE 和 macOS App。
+- **保持后台运行**。开启菜单栏或托盘驻留，关闭窗口后任务继续运行。可选登录启动，在后台完成任务时接收系统通知。
+- **接入自动化**。内置 CLI 提供 JSON 和流式输出，可配合 [Agent Skill](skills/script-launcher-add/SKILL.md) 管理入口。
+- **迁移配置**。导出 JSON，换电脑后合并导入。外部脚本文件需单独复制。
+
+<br clear="both">
+
+[后续功能规划](docs/ROADMAP.md)
+
+## 使用指南
+
+### 设置
+
+从左下角「设置」或按 Cmd/Ctrl + 逗号打开。更改自动保存到本机。
+
+- **通用**：切换外观、小 / 中 / 大卡片，分别控制卡片使用次数和侧栏入口数量的显示。隐藏数字不影响统计、按使用频率排序或运行状态。远程控制台也在这里配置。
+- **系统**：开启菜单栏驻留（Windows 为系统托盘）后，关闭窗口仅隐藏，运行中的任务及已开启的远程控制台会继续工作。从菜单可直接快速启动常用入口、按分组运行、停止单个或全部运行中任务，以及显示主窗口、进入设置或彻底退出。开启「开机启动」后在登录时启动，若同时驻留则后台启动；不会自动开启远程访问。macOS 请从安装后的 .app 设置，必要时在系统设置的登录项中批准。
+- **全局快捷键**：在「系统」里可录制唤起主窗口的全局快捷键；同时每个入口（含脚本、内联命令和组合工作流）的编辑页也支持录制独立的触发快捷键，随时在任意应用中一键执行。录制时按 Esc 取消、Delete 清除，默认不占用快捷键。
+- **配置备份**：导出或导入本地 JSON（最多 64 MiB）。包含分组、入口、图标、统计及显示设置，不含脚本文件、访问码、远程授权或系统集成。导入需确认，会应用显示设置、合并同名分组，保留现有入口并跳过同组中名称、命令、工作目录、参数和终端模式都相同的入口。新入口不自动运行，默认禁止远程执行。内联脚本、参数和环境变量以明文保存，请妥善保管备份，只导入可信文件。
+- **关于**：查看版本、系统架构、开源仓库和最新版本页面。
 
 ### 远程控制台
 
 1. 在桌面端编辑入口并开启「允许远程执行」。系统终端模式和 macOS `.app` 入口不支持此功能。
-2. 点击左下角的「远程控制台」，选择 Tailscale IPv4 地址、局域网 IPv4 地址，或同时选择两种。默认端口为 `8787`。
-3. 点击「开启远程控制台」。在可以访问该网络的手机或电脑上打开显示的 `http://IP:端口`，输入该地址的访问码，即可运行任务、查看日志和停止任务。
+2. 打开左下角「设置」，点击「远程控制台」旁的「配置…」，选择 Tailscale IPv4 地址、局域网 IPv4 地址，或同时选择两种。默认端口为 `8787`。
+3. 点击「开启远程控制台」。桌面端会显示对应地址、访问码与二维码（默认可扫码自动填入访问码，也可取消勾选仅编码地址）。浏览器支持时可添加到主屏幕，即可运行任务、查看日志和停止任务。
 
 控制台默认关闭，应用退出后需要重新开启。默认使用固定访问码，Tailscale 和局域网分别在首次开启时生成并保存在本机，重启后继续使用。关闭控制台后可切换到随机模式，每次开启都会生成新码。关闭控制台会撤销网页访问，已启动的任务可在桌面端停止。网页保留本次应用会话最近 24 次远程运行的记录，每次保留最近 64 KiB 输出。
 
 Tailscale 模式使用设备的 Tailscale IP 直接访问，可用 Tailnet 规则限制能访问所选端口的设备。局域网 HTTP 会明文传输访问码和日志，请只在可信网络启用。脚本以桌面应用当前用户的权限运行。
 
-### 让 AI 添加脚本入口
+### 让 AI 管理与运行脚本入口（CLI）
 
-Codex、Claude Code 等能运行本地命令的 AI 可以直接调用应用内置的 CLI。macOS 使用应用包里的二进制路径。Windows 可通过 `cmd.exe` 调用 `scriptlauncher.exe`，或在 PowerShell 中用 `Start-Process -Wait` 和 `-RedirectStandardOutput` 读取 JSON，因为发行版 EXE 使用图形子系统。
+Codex、Claude Code 等能运行本地命令的 AI 或自动化脚本可以直接调用应用内置的 CLI。macOS 使用应用包里的二进制路径。Windows 可通过 `cmd.exe` 调用 `scriptlauncher.exe`，或在 PowerShell 中用 `Start-Process -Wait` 和 `-RedirectStandardOutput` 读取 JSON，因为发行版 EXE 使用图形子系统。
 
 ```bash
 launcher='/Applications/Script Launcher.app/Contents/MacOS/scriptlauncher'
 "$launcher" groups
-"$launcher" add --name '构建项目' --group '开发' --cwd '/path/to/project' -- pnpm build
-"$launcher" add --name '查看状态' -- /path/to/status.sh --format json
+"$launcher" list --group '开发' --query '构建'
+"$launcher" add --name '构建项目' --group '开发' --cwd '/path/to/project' --env 'NODE_ENV=production' -- pnpm build
+"$launcher" add --name '查看监听端口' --group '开发' --inline -- 'lsof -iTCP -sTCP:LISTEN | head -n 20'
+"$launcher" run --name '构建项目' --group '开发'
+"$launcher" run --name '构建项目' --group '开发' --stream
 ```
 
-省略分组时使用「AI 添加」，首次使用会自动创建。`groups` 返回分组名称和 ID，遇到重名时可用 `--group-id`。`--` 后依次传入脚本或命令及其参数。路径会解析为绝对路径，`--cwd` 可指定执行目录。
+- `groups` / `list`：查询分组与入口列表（支持 `--group`、`--group-id`、`--query` 筛选）。
+- `add`：新增入口，省略分组时使用「AI 添加」（首次自动创建）。支持 `--env KEY=VALUE`（可重复）、`--color`、`--icon`、`--cwd`、`--terminal` 和 `--inline`（内联脚本片段）。`--` 后依次传入脚本/命令（或内联脚本文本）及其参数。重复提交相同配置会返回已有入口及 `created: false`。CLI 新增入口默认关闭远程执行。
+- `add --workflow`：使用 `--workflow-mode sequential` 或 `parallel` 选择模式，多次传入 `--step ID` 指定步骤。可用 `--shortcut` 设置快捷键。
+- `update` / `duplicate` / `delete`：按 `--id`（`delete` 也支持 `--name`）修改、复制或删除入口。
+- `run`：执行指定入口（支持 `--id` 或 `--name`），默认返回 JSON `ExecutionResult`；传入 `--stream` 时直接流式输出 stdout/stderr 并以脚本退出码退出。
 
-命令将 JSON 写到标准输出。`add` 返回 `created` 和 `entry`，重复提交相同入口配置会返回已有入口及 `created: false`。CLI 仅保存配置，新增入口默认关闭远程执行。应用已打开时，点击顶部「刷新入口」即可看到新入口。
+除 `run --stream` 外，所有命令均将 JSON 写到标准输出。应用已打开时，点击顶部「刷新入口」或重新聚焦窗口即可看到变更。
 
 ### 执行行为与边界
 
@@ -115,33 +130,33 @@ SCRIPT_LAUNCHER_DATA_DIR="$(mktemp -d)" bin/scriptlauncher
 
 启动时不传参数打开原生窗口，带参数则走 CLI。桌面快捷键：Cmd/Ctrl + F 搜索，+ N 新增，+ R 刷新，+ J 收起或展开日志。窗口重新获得焦点也会刷新 CLI 添加的入口。已有 SQLite 数据库、图标格式和固定访问码兼容；旧 WebView 本地存储中的外观、排序、日志高度将使用新默认值，之后保存到 SQLite。
 
-原有 `frontend/` 仅作迁移参考和图标数据源，未打进桌面程序。图标源变化时才需要安装其中的锁定依赖，再运行 `node scripts/export-icons.cjs lucide` 和 `node scripts/export-icons.cjs emoji`，将标准输出分别保存到 `internal/desktop/assets/` 下的同名 TSV。远程页面独立嵌入，未开启监听时不对外提供服务。
+原有 `frontend/` 仅作迁移参考和图标数据源，未打进桌面程序。图标源变化时才需要安装其中的锁定依赖，再运行 `node scripts/export-icons.cjs lucide` 和 `node scripts/export-icons.cjs emoji`，将标准输出分别保存到 `internal/icons/lucide.tsv` 和 `internal/desktop/assets/emoji.tsv`。远程页面独立嵌入，未开启监听时不对外提供服务。
 
 ## 本地发版
 
-macOS 上可以一条命令打包三个发行架构：
+macOS 上安装 NSIS（`brew install nsis`）后可以一条命令打包全部四个文件。
 
 ```bash
-./scripts/package-release.sh 0.0.3 --no-installer
+./scripts/package-release.sh 0.0.4 --installer
 
 # 只生成一个 macOS 架构
-./scripts/package-release.sh 0.0.3 --target mac --mac-arch arm64
+./scripts/package-release.sh 0.0.4 --target mac --mac-arch arm64
 
 # 合并为可选的 Universal 包（默认是分架构包）
-./scripts/package-release.sh 0.0.3 --target mac --mac-arch universal
+./scripts/package-release.sh 0.0.4 --target mac --mac-arch universal
 
 # Windows 独立 EXE；在 macOS 上使用 Go 交叉编译
-./scripts/package-release.sh 0.0.3 --target windows --no-installer
+./scripts/package-release.sh 0.0.4 --target windows --no-installer
 ```
 
-产物位于 `release/v0.0.3/`，应用包仅包含两个架构的 macOS DMG 与 Windows EXE，不生成 ZIP。另附许可证文件（DMG 内及发行目录）与用于校验应用文件的 `SHA256SUMS.txt`；再分发 EXE 时请一并提供许可证文件。脚本会运行测试、构建并恢复临时修改的版本元数据。`--skip-tests` 仅跳过 Go 测试和静态检查。
+产物位于 `release/v0.0.4/`，包含两个架构的 macOS DMG、Windows x64 安装版和便携版。另附许可证文件（DMG 内及发行目录）与用于校验应用文件的 `SHA256SUMS.txt`；再分发 EXE 时请一并提供许可证文件。脚本会运行测试、构建并恢复临时修改的版本元数据。`--skip-tests` 仅跳过 Go 测试和静态检查。
 
-本地额外安装 NSIS 后，可使用 `--installer` 生成 Windows 安装器；GitHub Actions 的 Windows 构建只生成独立 EXE，不依赖签名密钥或 NSIS。
+无需 Windows 安装器时可传入 `--no-installer`。GitHub Actions 默认只生成 Windows 便携版。
 
-校验下载文件：
+在下载了全部发行文件的目录中校验：
 
 ```bash
-cd release/v0.0.3
+cd release/v0.0.4
 shasum -a 256 -c SHA256SUMS.txt
 ```
 
@@ -154,13 +169,13 @@ shasum -a 256 -c SHA256SUMS.txt
 
 ### 手动打包
 
-在 **Actions → Package Release → Run workflow** 填入版本号（如 `0.0.3`），也可以使用 GitHub CLI：
+在 **Actions → Package Release → Run workflow** 填入版本号（如 `0.0.4`），也可以使用 GitHub CLI：
 
 ```bash
-gh workflow run release.yml --ref main -f version=0.0.3
+gh workflow run release.yml --ref main -f version=0.0.4
 gh run list --workflow release.yml
 gh run watch <run-id>
-gh run download <run-id> -p 'ScriptLauncher-0.0.3-*' -D release/v0.0.3
+gh run download <run-id> -p 'ScriptLauncher-0.0.4-*' -D release/v0.0.4
 ```
 
 手动运行只生成构建产物，不会创建标签或公开发布新版本。
@@ -168,11 +183,11 @@ gh run download <run-id> -p 'ScriptLauncher-0.0.3-*' -D release/v0.0.3
 ### 创建 Release 草稿
 
 ```bash
-git tag v0.0.3
-git push origin v0.0.3
+git tag v0.0.4
+git push origin v0.0.4
 ```
 
-推送符合 `vX.Y.Z` 的标签会触发同一打包流程，并将产物上传至对应的 **Draft Release**。确认测试与版本说明后，再在 GitHub 发布草稿。版本号不可包含额外 Shell 字符。
+推送新版本标签会触发打包并创建发布草稿。已公开的版本和已有附件的草稿会被保留。示例中的 v0.0.4 已发布，请在下次发版时改用新的版本号。
 
 ## 数据位置
 
@@ -198,7 +213,7 @@ git push origin v0.0.3
 └── .github/workflows/              # CI 与 GitHub Actions 打包
 ```
 
-网站源码、服务器部署脚本、个人配置、数据库、构建产物和凭据不属于公开仓库。
+官网由 GitHub Pages 从 `main` 分支的 `docs/` 发布。请勿提交私人部署脚本、个人配置、数据库、安装包或凭据。
 
 ## 参与贡献
 
