@@ -203,11 +203,15 @@ func TestRemoteConsolePWAAssetsAndInlineEntry(t *testing.T) {
 		t.Fatalf("unexpected manifest response: %d %q", manifest.Code, manifest.Header().Get("Content-Type"))
 	}
 	var doc struct {
-		Display string
-		Icons   []struct{ Src, Sizes string }
+		Display    string
+		ThemeColor string `json:"theme_color"`
+		Icons      []struct{ Src, Sizes string }
 	}
 	if err := json.Unmarshal(manifest.Body.Bytes(), &doc); err != nil || doc.Display != "standalone" || len(doc.Icons) == 0 {
 		t.Fatalf("invalid manifest json: %s (%v)", manifest.Body.String(), err)
+	}
+	if doc.ThemeColor == "" || !strings.Contains(get("/console.css", false).Body.String(), "--log-surface: "+doc.ThemeColor+";") {
+		t.Fatal("installed navigation bar must match the log card surface")
 	}
 	icon := doc.Icons[0]
 	logo := get(icon.Src, false)

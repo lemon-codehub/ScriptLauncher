@@ -1,6 +1,7 @@
 package desktop
 
 import (
+	"database/sql"
 	"os"
 	"path/filepath"
 	"strings"
@@ -468,4 +469,102 @@ func TestViewModeTogglePersistenceAndPlacement(t *testing.T) {
 		t.Fatal("clicking remote online icon should open remote console dialog")
 	}
 	a.remote.Set(nil)
+}
+
+func TestRemoteHTTPSChoice(t *testing.T) {
+	a, tt := testWindow(t)
+	a.remote.Set(&launcher.RemoteConsoleState{AccessCodeMode: "fixed", Addresses: []launcher.RemoteAddress{{IP: "100.64.0.2", Network: "tailscale", Interface: "demo"}}})
+	tt.Advance(time.Second)
+	click := func(label string) {
+		t.Helper()
+		if err := tt.Click(label); err != nil {
+			t.Fatalf("%s: %v %v", label, err, tt.Texts())
+		}
+		tt.Advance(time.Second)
+	}
+	check := func(http, https bool) {
+		t.Helper()
+		_, plain := tt.Find("HTTP 端口")
+		_, secure := tt.Find("HTTPS 端口")
+		if plain != http || secure != https {
+			t.Fatalf("HTTP=%v HTTPS=%v: %v", plain, secure, tt.Texts())
+		}
+	}
+	click("Tailscale    100.64.0.2    demo")
+	check(false, true)
+	click("Tailscale HTTP")
+	check(true, true)
+	snapshot(t, tt, "remote-dual")
+	click("Tailscale HTTPS")
+	check(true, false)
+	click("Tailscale HTTP")
+	check(false, false)
+	click("重置访问码…")
+	click("取消")
+	click("关闭面板")
+}
+
+func TestRemoteDevicePanel(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "devices.db")
+	service, err := launcher.NewLauncherServiceAt(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer service.Close()
+	db, err := sql.Open("sqlite", path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer db.Close()
+	now := time.Now().Unix()
+	if _, err = db.Exec("INSERT INTO remote_sessions(id,created_at,last_used_at,expires_at,client,network) VALUES(?,?,?,?,?,?)", []byte("test-device"), now, now, now+365*86400, "Android · Chrome", "tailscale"); err != nil {
+		t.Fatal(err)
+	}
+	a, err := newApp(service)
+	if err != nil {
+		t.Fatal(err)
+	}
+	tt := ui.NewTester(a.view, 1180, 760)
+	defer tt.Close()
+	tt.Advance(time.Second)
+	a.remote.Set(&launcher.RemoteConsoleState{AccessCodeMode: "fixed"})
+	tt.Advance(time.Second)
+	for _, label := range []string{"已授权设备", "刷新设备列表", "撤销", "确认撤销", "关闭设备列表", "关闭面板"} {
+		if err := tt.Click(label); err != nil {
+			t.Fatalf("%s: %v %v", label, err, tt.Texts())
+		}
+		tt.Advance(time.Second)
+		if label == "刷新设备列表" && !tt.HasText("Android · Chrome") {
+			t.Fatal(tt.Texts())
+		}
+		if label == "确认撤销" && !tt.HasText("暂无已授权设备") {
+			t.Fatal(tt.Texts())
+		}
+	}
+}
+
+func TestRemoteDualProtocolCards(t *testing.T) {
+	a, tt := testWindow(t)
+	eps := []launcher.RemoteEndpoint{
+		{Network: "tailscale", URL: "https://mac.demo.ts.net:8788", AccessCode: "demo-code"},
+		{Network: "tailscale", URL: "http://100.64.0.2:8787", AccessCode: "demo-code"},
+		{Network: "lan", URL: "http://192.168.0.2:8787", AccessCode: "lan-code"},
+	}
+	a.remote.Set(&launcher.RemoteConsoleState{AccessCodeMode: "fixed", Endpoints: eps})
+	tt.Advance(time.Second)
+	for _, name := range []string{"Tailscale HTTPS", "Tailscale HTTP", "局域网"} {
+		if _, ok := tt.Find("远程连接二维码 " + name); !ok {
+			t.Fatal("missing QR", name)
+		}
+		if _, ok := tt.Find("复制全部信息 " + name); !ok {
+			t.Fatal("missing copy action", name)
+		}
+	}
+	snapshot(t, tt, "remote-protocol-cards")
+	text := formatAllRemoteEndpointsCopy(eps, true)
+	for _, ep := range eps {
+		if !strings.Contains(text, ep.URL+"/#code="+ep.AccessCode) {
+			t.Fatal("missing link", ep.URL)
+		}
+	}
 }

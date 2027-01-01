@@ -2,7 +2,6 @@ package launcher
 
 import (
 	"crypto/sha256"
-	"crypto/subtle"
 	"encoding/base64"
 	"encoding/hex"
 	"encoding/json"
@@ -199,11 +198,14 @@ func (run *remoteRun) signalChange() {
 
 func (s *LauncherService) remoteHandler(listener *remoteListener) http.Handler {
 	mux := http.NewServeMux()
+	s.registerRemoteSessions(mux, listener)
 	mux.HandleFunc("GET /{$}", remoteStatic("index.html", "text/html; charset=utf-8"))
 	mux.HandleFunc("GET /console.css", remoteStatic("console.css", "text/css; charset=utf-8"))
 	mux.HandleFunc("GET /console.js", remoteStatic("console.js", "text/javascript; charset=utf-8"))
 	mux.HandleFunc("GET /manifest.webmanifest", remoteStatic("manifest.webmanifest", "application/manifest+json; charset=utf-8"))
 	mux.HandleFunc("GET /sw.js", remoteStatic("sw.js", "text/javascript; charset=utf-8"))
+	mux.HandleFunc("GET /logo-192.png", remoteInstallIcon(192))
+	mux.HandleFunc("GET /logo-512.png", remoteInstallIcon(512))
 	mux.HandleFunc("GET /logo.png", func(w http.ResponseWriter, _ *http.Request) {
 		w.Header().Set("Content-Type", "image/png")
 		_, _ = w.Write(LogoPNG)
@@ -231,10 +233,7 @@ func (s *LauncherService) remoteHandler(listener *remoteListener) http.Handler {
 			remoteError(w, http.StatusForbidden, "请从控制台页面发起操作")
 			return
 		}
-		if strings.HasPrefix(r.URL.Path, "/api/") && subtle.ConstantTimeCompare(
-			[]byte(r.Header.Get("Authorization")), []byte("Bearer "+listener.endpoint.AccessCode),
-		) != 1 {
-			remoteError(w, http.StatusUnauthorized, "访问码无效，请查看桌面端的访问码")
+		if strings.HasPrefix(r.URL.Path, "/api/") && !s.authorizeRemote(w, r, listener) {
 			return
 		}
 		mux.ServeHTTP(w, r)

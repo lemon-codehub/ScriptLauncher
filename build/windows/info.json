@@ -1,11 +1,11 @@
 {
 	"fixed": {
-		"file_version": "0.0.4"
+		"file_version": "0.0.5"
 	},
 	"info": {
 		"0000": {
-			"ProductVersion": "0.0.4",
-			"FileVersion": "0.0.4",
+			"ProductVersion": "0.0.5",
+			"FileVersion": "0.0.5",
 			"CompanyName": "Script Launcher",
 			"FileDescription": "Lightweight local script and command launcher",
 			"LegalCopyright": "Copyright 2026 Script Launcher",

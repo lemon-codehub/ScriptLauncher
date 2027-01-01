@@ -102,6 +102,11 @@ CREATE TABLE IF NOT EXISTS remote_access_codes (
 	access_code TEXT NOT NULL
 );
 
+CREATE TABLE IF NOT EXISTS remote_sessions (
+	id BLOB PRIMARY KEY,
+	expires_at INTEGER NOT NULL
+);
+
 CREATE TABLE IF NOT EXISTS workflow_steps (
 	workflow_id INTEGER NOT NULL,
 	step_order INTEGER NOT NULL,
@@ -116,6 +121,17 @@ CREATE INDEX IF NOT EXISTS idx_workflow_steps_entry ON workflow_steps(step_entry
 `
 	if _, err := db.Exec(schema); err != nil {
 		return fmt.Errorf("创建数据库表失败: %w", err)
+	}
+	// Older builds only stored the hash and 30-day expiration.
+	for _, field := range []struct{ name, definition string }{
+		{"created_at", "INTEGER NOT NULL DEFAULT 0"},
+		{"last_used_at", "INTEGER NOT NULL DEFAULT 0"},
+		{"client", "TEXT NOT NULL DEFAULT ''"},
+		{"network", "TEXT NOT NULL DEFAULT ''"},
+	} {
+		if err := ensureColumn(db, "remote_sessions", field.name, field.definition); err != nil {
+			return err
+		}
 	}
 	if err := ensureColumn(db, "groups", "icon", "TEXT NOT NULL DEFAULT 'Folder'"); err != nil {
 		return err

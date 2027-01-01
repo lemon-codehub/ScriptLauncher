@@ -24,12 +24,13 @@ const uiPaths = {
   check: '<path d="M20 6 9 17l-5-5"/>',
 }
 
+const deviceKey = 'script-launcher-device'
 const codeKey = 'script-launcher-access-code'
 const themeKey = 'script-launcher-theme'
 const desktopMQ = window.matchMedia('(min-width: 860px)')
 const svgParser = new DOMParser()
 
-let accessCode = ''
+let authorization = ''
 let tasks = []
 let selectedRun = null
 let activeGroupId = 0
@@ -60,6 +61,56 @@ function storedCode(value) {
   } catch {
     return ''
   }
+}
+
+function deviceAuth() {
+  try {
+    const nonce = localStorage.getItem(deviceKey)
+    if (nonce) return 'Device ' + nonce
+  } catch {}
+  return ''
+}
+
+function forgetDevice(auth) {
+  if (!auth || deviceAuth() !== auth) return
+  try { localStorage.removeItem(deviceKey) } catch {}
+}
+
+async function rememberDevice(duration) {
+  const current = authorization
+  if (!current.startsWith('Bearer ')) return
+  $('save-device').disabled = true
+  $('device-duration').disabled = true
+  try {
+    const { nonce } = await request('/api/session?duration=' + encodeURIComponent(duration), { method: 'POST' })
+    if (current !== authorization) return
+    // Check that this browser actually accepts the HttpOnly cookie.
+    const device = 'Device ' + nonce
+    const check = await fetch('/api/session', { method: 'HEAD', cache: 'no-store', headers: { Authorization: device } })
+    if (current !== authorization) return
+    if (!check.ok) throw new Error()
+    localStorage.setItem(deviceKey, nonce)
+    storedCode('')
+    authorization = device
+    $('device-prompt').hidden = true
+  } catch {
+    if (current !== authorization) return
+    $('device-message').textContent = '未记住设备，请检查 Cookie 和网站存储权限。'
+    $('device-prompt').hidden = false
+  } finally {
+    $('save-device').disabled = false
+    $('device-duration').disabled = false
+  }
+}
+
+function logout() {
+  const device = deviceAuth()
+  if (device) {
+    fetch('/api/session', { method: 'DELETE', headers: { Authorization: device }, keepalive: true }).catch(() => {})
+    forgetDevice(device)
+  }
+  storedCode('')
+  disconnect()
 }
 
 function storedTheme(value) {
@@ -96,14 +147,14 @@ function loadCustomIconUrl(endpoint, hash) {
   const existing = iconCache.get(key)
   if (existing?.url) return Promise.resolve(existing.url)
   if (existing?.promise) return existing.promise
-  const code = accessCode
+  const code = authorization
   const promise = fetch(endpoint, {
     cache: 'no-store',
-    headers: { Authorization: `Bearer ${code}` },
+    headers: { Authorization: code },
   })
     .then((res) => (res.ok ? res.blob() : null))
     .then((blob) => {
-      if (!blob || accessCode !== code) {
+      if (!blob || authorization !== code) {
         iconCache.delete(key)
         return null
       }
@@ -151,6 +202,23 @@ function renderIconInto(container, icon, imageEndpoint) {
   container.append(createSvg(icon?.value || uiPaths.terminal))
 }
 
+// Both media variants must reflect the in-app override, even if it differs
+// from the OS. Match the overscroll area and the mobile log sheet's dimming.
+function syncStatusBar() {
+  const root = document.documentElement
+  const styles = getComputedStyle(root)
+  let color = styles.getPropertyValue($('login').hidden ? '--canvas' : '--rail').trim()
+  if (document.body.classList.contains('sheet-open')) {
+    const brightness = 1 - Number(styles.getPropertyValue('--scrim-opacity'))
+    color = color.replace(/[a-f0-9]{2}/gi, (hex) =>
+      Math.round(parseInt(hex, 16) * brightness).toString(16).padStart(2, '0'))
+  }
+  root.style.backgroundColor = color
+  for (const meta of document.querySelectorAll('meta[name="theme-color"]')) {
+    if (meta.content !== color) meta.content = color
+  }
+}
+
 function applyTheme(theme) {
   currentTheme = themeOrder.includes(theme) ? theme : 'system'
   if (currentTheme === 'system') {
@@ -158,6 +226,7 @@ function applyTheme(theme) {
   } else {
     document.documentElement.dataset.theme = currentTheme
   }
+  syncStatusBar()
   storedTheme(currentTheme)
   const label = themeLabels[currentTheme]
   for (const btnId of ['theme-toggle-desktop', 'theme-toggle-mobile']) {
@@ -177,17 +246,30 @@ function cycleTheme() {
   applyTheme(next)
 }
 
+// Record visits and user input, never the five-second background poll itself.
+let userActivity = true
+for (const type of ['pointerdown', 'keydown', 'visibilitychange']) {
+  document.addEventListener(type, () => {
+    if (!document.hidden) userActivity = true
+  }, { capture: true })
+}
+
 async function request(path, options = {}) {
-  const code = accessCode
-  const response = await fetch(path, {
-    ...options,
-    cache: 'no-store',
-    headers: { Authorization: `Bearer ${code}` },
-  })
+  const code = authorization
+  const headers = { Authorization: code }
+  if (path === '/api/tasks' && code.startsWith('Device ') && userActivity && !document.hidden) {
+    headers['X-Launcher-Active'] = '1'
+  }
+  const response = await fetch(path, { ...options, cache: 'no-store', headers })
+  if (response.ok && headers['X-Launcher-Active']) userActivity = false
   if (response.status === 204) return
   const body = await response.json()
   if (!response.ok) {
-    if (response.status === 401 && accessCode && accessCode === code) disconnect(body.error)
+    if (response.status === 401 && authorization && authorization === code) {
+      forgetDevice(code)
+      storedCode('')
+      disconnect(body.error)
+    }
     const error = new Error(body.error || '请求失败')
     error.status = response.status
     throw error
@@ -202,19 +284,23 @@ function disconnect(reason = '') {
   listRequest?.abort()
   logRequest?.abort()
   clearIconCache()
-  accessCode = ''
+  authorization = ''
   selectedRun = null
   tasks = []
   activeGroupId = 0
   searchQuery = ''
   pending.clear()
   stoppingRuns.clear()
-  storedCode('')
+  $('device-prompt').hidden = true
+  $('retry').hidden = !(deviceAuth() || storedCode())
+  durationPopup.close()
+  setDuration($('remember'), 'long')
+  setDuration($('device-duration'), 'long')
   $('access-code').value = ''
   setCodeVisibility(false)
-  setLogState('closed')
   $('console').hidden = true
   $('login').hidden = false
+  setLogState('closed')
   message('login-error', reason)
 }
 
@@ -247,6 +333,7 @@ function setLogState(next) {
   $('expand-log').setAttribute('aria-pressed', String(next === 'tall'))
   $('log-backdrop').hidden = !isOpen || desktopMQ.matches
   document.body.classList.toggle('sheet-open', isOpen && !desktopMQ.matches)
+  syncStatusBar()
   if (isOpen) updateJumpButton()
 }
 
@@ -678,7 +765,7 @@ function renderTasks() {
 }
 
 async function refreshTasks(manual = false) {
-  if (!accessCode) return
+  if (!authorization) return
   clearTimeout(listTimer)
   listRequest?.abort()
   const controller = new AbortController()
@@ -707,7 +794,7 @@ async function refreshTasks(manual = false) {
     }
   } finally {
     if (manual) $('refresh').classList.remove('is-spinning')
-    if (!controller.signal.aborted && accessCode) listTimer = setTimeout(() => refreshTasks(false), 5000)
+    if (!controller.signal.aborted && authorization) listTimer = setTimeout(() => refreshTasks(false), 5000)
   }
 }
 
@@ -718,7 +805,7 @@ async function runTask(task) {
   message('task-error')
   try {
     const run = await request(`/api/tasks/${task.id}/run`, { method: 'POST' })
-    if (!accessCode) return
+    if (!authorization) return
     task.latest = run
     watchRun(task, run)
     refreshTasks(false)
@@ -831,7 +918,7 @@ async function watchRun(task, run) {
   message('log-error')
 
   let version = 0
-  while (!controller.signal.aborted && accessCode) {
+  while (!controller.signal.aborted && authorization) {
     try {
       const state = await request(`/api/runs/${run.id}?since=${version}`, { signal: controller.signal })
       if (controller.signal.aborted) return
@@ -860,13 +947,23 @@ async function watchRun(task, run) {
   }
 }
 
-async function connect(code) {
+async function connect(code, duration = '', scanned = false) {
   $('connect').disabled = true
-  accessCode = code
+  $('remember').disabled = true
+  authorization = code
   message('login-error')
   try {
-    tasks = await request('/api/tasks')
-    storedCode(code)
+    const list = await request('/api/tasks')
+    if (authorization !== code) return
+    tasks = list
+    storedCode(code.startsWith('Bearer ') ? code.slice(7) : '')
+    $('device-message').textContent = '在此个人设备上自动连接？'
+    $('device-prompt').hidden = !scanned
+    if (duration) {
+      setDuration($('device-duration'), duration)
+      await rememberDevice(duration)
+    }
+    if (!authorization) return
     $('access-code').value = ''
     setCodeVisibility(false)
     $('login').hidden = true
@@ -883,23 +980,130 @@ async function connect(code) {
     setConnection(true)
     listTimer = setTimeout(() => refreshTasks(false), 5000)
   } catch (error) {
-    disconnect(error.status ? error.message : '连接失败，请确认地址正确且控制台已开启。')
+    if (authorization === code) disconnect(error.status ? error.message : '连接失败，请确认电脑在线且控制台已开启。')
   } finally {
     $('connect').disabled = false
+    $('remember').disabled = false
   }
 }
+
+// Both entry points use the same custom menu. The QR prompt has its own
+// separate "仅本次" action, so it only offers the persistent durations here.
+const durationPopup = $('duration-popup')
+const durationItems = Array.from($('duration-menu').children)
+const durationLayout = new ResizeObserver(positionDurationMenu)
+let durationTrigger
+
+function setDuration(trigger, value) {
+  const item = durationItems.find((option) => option.value === value)
+  trigger.value = value
+  trigger.querySelector('span').textContent = item.textContent
+  trigger.setAttribute('aria-label', '记住此设备，' + item.textContent)
+  $(trigger.getAttribute('aria-describedby')).textContent = value === 'long'
+    ? '使用时自动续期，连续 180 天未使用或满一年需重新验证。'
+    : value ? '授权有效期为 ' + value + ' 天，到期后需重新验证。' : '仅在当前标签页保持连接，适合共用设备。'
+}
+
+function positionDurationMenu() {
+  if (!durationPopup.open) return
+  const anchor = durationTrigger.getBoundingClientRect()
+  const viewport = window.visualViewport
+  const left = (viewport?.offsetLeft || 0) + 12
+  const top = (viewport?.offsetTop || 0) + 12
+  const width = (viewport?.width || innerWidth) - 24
+  const height = (viewport?.height || innerHeight) - 24
+  const style = durationPopup.style
+  style.maxWidth = width + 'px'
+  style.maxHeight = height + 'px'
+  const menuHeight = durationPopup.offsetHeight
+  const above = anchor.bottom + 6 + menuHeight > top + height && anchor.top - top > top + height - anchor.bottom
+  const y = above ? anchor.top - 6 - menuHeight : anchor.bottom + 6
+  style.left = Math.max(left, Math.min(anchor.right, left + width) - durationPopup.offsetWidth) + 'px'
+  style.top = Math.max(top, Math.min(y, top + height - menuHeight)) + 'px'
+  durationPopup.classList.toggle('above', above)
+}
+
+function openDurationMenu(trigger) {
+  durationTrigger = trigger
+  trigger.setAttribute('aria-expanded', 'true')
+  for (const item of durationItems) {
+    item.hidden = !item.value && trigger.id === 'device-duration'
+    item.setAttribute('aria-checked', String(item.value === trigger.value))
+    item.tabIndex = item.value === trigger.value ? 0 : -1
+  }
+  durationPopup.showModal()
+  durationLayout.observe(trigger.closest('.login-screen, .device-prompt'))
+  positionDurationMenu()
+  durationItems.find((item) => item.value === trigger.value).focus()
+}
+
+for (const item of durationItems) {
+  item.prepend(createSvg(uiPaths.check))
+  item.addEventListener('click', () => {
+    setDuration(durationTrigger, item.value)
+    durationPopup.close()
+  })
+}
+
+for (const trigger of [$('remember'), $('device-duration')]) {
+  setDuration(trigger, trigger.value)
+  trigger.addEventListener('click', () => openDurationMenu(trigger))
+  trigger.addEventListener('keydown', (event) => {
+    if (event.key !== 'ArrowDown' && event.key !== 'ArrowUp') return
+    event.preventDefault()
+    openDurationMenu(trigger)
+  })
+}
+
+durationPopup.addEventListener('close', () => {
+  durationLayout.disconnect()
+  durationTrigger.setAttribute('aria-expanded', 'false')
+  if (durationTrigger.getClientRects().length) durationTrigger.focus({ preventScroll: true })
+})
+durationPopup.addEventListener('click', (event) => {
+  if (event.target === durationPopup) durationPopup.close()
+})
+durationPopup.addEventListener('keydown', (event) => {
+  event.stopPropagation()
+  const items = durationItems.filter((item) => !item.hidden)
+  const index = items.indexOf(document.activeElement)
+  const next = {
+    ArrowDown: (index + 1) % items.length,
+    ArrowUp: (index + items.length - 1) % items.length,
+    Home: 0,
+    End: items.length - 1,
+  }[event.key]
+  if (Number.isInteger(next)) {
+    event.preventDefault()
+    items[next].focus()
+  }
+})
+window.addEventListener('resize', positionDurationMenu)
+window.visualViewport?.addEventListener('resize', positionDurationMenu)
+window.visualViewport?.addEventListener('scroll', positionDurationMenu)
+document.addEventListener('scroll', positionDurationMenu, true)
 
 // Event Listeners
 $('login-form').addEventListener('submit', (event) => {
   event.preventDefault()
   const code = $('access-code').value.trim()
-  if (code && !$('connect').disabled) connect(code)
+  if (code && !$('connect').disabled) connect('Bearer ' + code, $('remember').value)
 })
 $('toggle-code').addEventListener('click', () => setCodeVisibility($('access-code').type === 'password'))
 
 $('nav-all').addEventListener('click', () => selectGroup(0))
-$('logout-desktop').addEventListener('click', () => disconnect())
-$('logout-mobile').addEventListener('click', () => disconnect())
+$('logout-desktop').addEventListener('click', logout)
+$('logout-mobile').addEventListener('click', logout)
+$('save-device').addEventListener('click', () => rememberDevice($('device-duration').value))
+$('skip-device').addEventListener('click', () => { $('device-prompt').hidden = true })
+$('retry').addEventListener('click', () => {
+  if (!$('connect').disabled) restoreConnection()
+})
+window.addEventListener('storage', (event) => {
+  if (event.key === deviceKey && authorization.startsWith('Device ') && authorization !== deviceAuth()) {
+    disconnect('设备授权已更改。')
+  }
+})
 $('theme-toggle-desktop').addEventListener('click', cycleTheme)
 $('theme-toggle-mobile').addEventListener('click', cycleTheme)
 $('refresh').addEventListener('click', () => refreshTasks(true))
@@ -1023,11 +1227,21 @@ function readCodeFromHash() {
 
 // Init
 applyTheme(storedTheme())
+window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', syncStatusBar)
+window.addEventListener('pageshow', syncStatusBar)
 $('login-host').textContent = location.host
 $('workspace-host').textContent = location.host
 $('mobile-host').textContent = location.host
 if ('serviceWorker' in navigator && window.isSecureContext) {
   navigator.serviceWorker.register('/sw.js').catch(() => {})
 }
-const initialCode = readCodeFromHash() || storedCode()
-if (initialCode) connect(initialCode)
+async function restoreConnection(scanned = '') {
+  const device = deviceAuth()
+  if (device) {
+    await connect(device)
+    if (authorization || deviceAuth()) return
+  }
+  const code = scanned || storedCode()
+  if (code) connect('Bearer ' + code, '', Boolean(scanned))
+}
+restoreConnection(readCodeFromHash())

@@ -4,6 +4,7 @@
 <p align="center">
   <a href="https://lemon-codehub.github.io/ScriptLauncher/">官网</a> ·
   <a href="https://github.com/lemon-codehub/ScriptLauncher/releases/latest">下载最新版</a> ·
+  <a href="CHANGELOG.md">更新日志</a> ·
   <a href="#快速上手">快速上手</a> ·
   <a href="https://github.com/lemon-codehub/ScriptLauncher/issues">反馈问题</a>
 </p>
@@ -12,17 +13,19 @@
 
 每天开工，点一下「启动开发环境」，前端和接口服务同时启动。准备发预览时，按一个快捷键，让测试、构建和部署依次执行。离开电脑，也能在手机上查看允许远程执行的任务。
 
-**v0.0.4** 使用 MyGo 原生桌面界面。无需注册，脚本在本机运行，配置保存在本地 SQLite。喜欢这个项目，可以在 [GitHub 仓库](https://github.com/lemon-codehub/ScriptLauncher) 右上角点亮 **Star**。
+**v0.0.5** 支持在手机上记住设备，用 Tailscale HTTPS 将控制台添加到主屏幕，随时在电脑上撤销授权。[查看更新日志](CHANGELOG.md)
+
+桌面端使用 MyGo 原生界面。无需注册，脚本在本机运行，配置保存在本地 SQLite。喜欢这个项目，可以在 [GitHub 仓库](https://github.com/lemon-codehub/ScriptLauncher) 右上角点亮 **Star**。
 
 ## 下载与安装
 
-| 系统 | 下载 v0.0.4 | 安装方式 |
+| 系统 | 下载 v0.0.5 | 安装方式 |
 | --- | --- | --- |
-| macOS 13+ · Apple 芯片（M 系列） | [Apple Silicon DMG](https://github.com/lemon-codehub/ScriptLauncher/releases/download/v0.0.4/ScriptLauncher-0.0.4-macos-arm64.dmg) | 打开后将应用拖入「应用程序」 |
-| macOS 13+ · Intel | [Intel DMG](https://github.com/lemon-codehub/ScriptLauncher/releases/download/v0.0.4/ScriptLauncher-0.0.4-macos-amd64.dmg) | 打开后将应用拖入「应用程序」 |
-| Windows 10 / 11 · x64 | [安装版 EXE](https://github.com/lemon-codehub/ScriptLauncher/releases/download/v0.0.4/ScriptLauncher-0.0.4-windows-amd64-setup.exe) · [便携版 EXE](https://github.com/lemon-codehub/ScriptLauncher/releases/download/v0.0.4/ScriptLauncher-0.0.4-windows-amd64.exe) | 按向导安装，或直接运行便携版 |
+| macOS 13+ · Apple 芯片（M 系列） | [Apple Silicon DMG](https://github.com/lemon-codehub/ScriptLauncher/releases/download/v0.0.5/ScriptLauncher-0.0.5-macos-arm64.dmg) | 打开后将应用拖入「应用程序」 |
+| macOS 13+ · Intel | [Intel DMG](https://github.com/lemon-codehub/ScriptLauncher/releases/download/v0.0.5/ScriptLauncher-0.0.5-macos-amd64.dmg) | 打开后将应用拖入「应用程序」 |
+| Windows 10 / 11 · x64 | [安装版 EXE](https://github.com/lemon-codehub/ScriptLauncher/releases/download/v0.0.5/ScriptLauncher-0.0.5-windows-amd64-setup.exe) · [便携版 EXE](https://github.com/lemon-codehub/ScriptLauncher/releases/download/v0.0.5/ScriptLauncher-0.0.5-windows-amd64.exe) | 按向导安装，或直接运行便携版 |
 
-文件均来自 [GitHub Release](https://github.com/lemon-codehub/ScriptLauncher/releases/tag/v0.0.4)。升级前请先停止运行中的任务并退出旧版，建议备份配置。macOS 包使用 ad-hoc 签名，未经 Apple 公证。Windows 包没有 Authenticode 签名。请核对来源和 [SHA-256 校验值](https://github.com/lemon-codehub/ScriptLauncher/releases/download/v0.0.4/SHA256SUMS.txt)。
+文件均来自 [GitHub Release](https://github.com/lemon-codehub/ScriptLauncher/releases/tag/v0.0.5)。升级前请先停止运行中的任务并退出旧版，建议备份配置。macOS 包使用 ad-hoc 签名，未经 Apple 公证。Windows 包没有 Authenticode 签名。请核对来源和 [SHA-256 校验值](https://github.com/lemon-codehub/ScriptLauncher/releases/download/v0.0.5/SHA256SUMS.txt)。
 
 ## 快速上手
 
@@ -73,12 +76,22 @@
 ### 远程控制台
 
 1. 在桌面端编辑入口并开启「允许远程执行」。系统终端模式和 macOS `.app` 入口不支持此功能。
-2. 打开左下角「设置」，点击「远程控制台」旁的「配置…」，选择 Tailscale IPv4 地址、局域网 IPv4 地址，或同时选择两种。默认端口为 `8787`。
-3. 点击「开启远程控制台」。桌面端会显示对应地址、访问码与二维码（默认可扫码自动填入访问码，也可取消勾选仅编码地址）。浏览器支持时可添加到主屏幕，即可运行任务、查看日志和停止任务。
+2. 打开左下角「设置」，点击「远程控制台」旁的「配置…」，选择 Tailscale IPv4 地址、局域网 IPv4 地址，或同时选择两种。选择 Tailscale 后，默认勾选 HTTPS（端口 `8788`），可另勾选 HTTP（端口 `8787`）或只启用 HTTP。局域网使用 HTTP，与 Tailscale HTTP 共用端口设置。
+3. 点击「开启远程控制台」。桌面端优先展示 HTTPS，每个地址都有访问码和二维码（默认可扫码自动填入访问码，也可取消勾选仅编码地址）。连接后即可运行任务、查看日志和停止任务。
 
-控制台默认关闭，应用退出后需要重新开启。默认使用固定访问码，Tailscale 和局域网分别在首次开启时生成并保存在本机，重启后继续使用。关闭控制台后可切换到随机模式，每次开启都会生成新码。关闭控制台会撤销网页访问，已启动的任务可在桌面端停止。网页保留本次应用会话最近 24 次远程运行的记录，每次保留最近 64 KiB 输出。
+同一 Tailscale 地址的两个协议需要不同端口，范围为 `1024–65535`。证书获取或任一端口绑定失败时，本次启动整体取消。
 
-Tailscale 模式使用设备的 Tailscale IP 直接访问，可用 Tailnet 规则限制能访问所选端口的设备。局域网 HTTP 会明文传输访问码和日志，请只在可信网络启用。脚本以桌面应用当前用户的权限运行。
+控制台默认关闭，应用退出后需要重新开启。默认使用固定访问码，Tailscale 和局域网分别在首次开启时生成并保存在本机，重启后继续使用。Tailscale 的 HTTP 与 HTTPS 共用一份访问码，浏览器授权按协议、地址和端口分别保存。关闭控制台后可切换到随机模式，每次开启都会生成新码。关闭控制台会撤销网页访问，已启动的任务可在桌面端停止。网页保留本次应用会话最近 24 次远程运行的记录，每次保留最近 64 KiB 输出。
+
+Tailscale 模式仅监听所选的 Tailscale IP，HTTP 通过 IP 访问，HTTPS 通过设备域名访问，可用 Tailnet 规则限制能访问所选端口的设备。局域网 HTTP 会明文传输访问码和日志，请只在可信网络启用。脚本以桌面应用当前用户的权限运行。
+
+#### 记住设备与安装到主屏幕
+
+- **记住此设备**。登录时默认选择「长期记住」，扫码自动连接后可点「记住设备」。长期授权每次使用自动续期，连续 180 天未使用或首次授权满 365 天后需重新验证，后台轮询不会续期。也可选择固定的 30 天、90 天，或在共用设备上选择「仅本次」。旧版的 30 天授权保留原期限，退出后重新登录即可切换时长。
+- **自动连接**。使用固定访问码，在相同协议、地址、端口及浏览器中打开。随机模式每次重开控制台后需重新授权。隐私浏览、清除网站数据或切换到独立的主屏幕应用也可能需要重新登录。仅在个人设备和可信网络上长期记住，优先使用 HTTPS。
+- **已授权设备**。电脑端进入「设置 → 远程控制台 → 已授权设备」，查看浏览器、设备类型、首次授权、最近使用和到期时间，按需单独撤销。每个浏览器或独立的 PWA 授权分别列出。网页点击「退出」会忘记当前授权。若访问码或含码二维码泄露，请停止控制台并点「重置访问码…」使旧码、快捷链接和全部授权失效。
+- **安装 PWA**。普通局域网和 Tailscale 的 HTTP 地址可用作网页或书签。完整 PWA 需要浏览器信任的 HTTPS。电脑安装 Tailscale CLI，按 [Tailscale 说明](https://tailscale.com/docs/how-to/set-up-https-certificates) 启用 MagicDNS 和 HTTPS 证书。选择 Tailscale 地址，勾选「Tailscale HTTPS」后开启。此操作会调用 `tailscale cert`，签发证书会将设备完整域名写入公开的证书透明度日志。证书在开启时加载，过期后请重新开启控制台。若同时选择局域网地址，该地址仍使用 HTTP。
+- **手机端**。手机连入同一 Tailnet，用系统浏览器打开桌面端显示的 HTTPS 地址（默认 `https://…ts.net:8788`）。Android Chrome 菜单选择「添加到主屏幕」或「安装应用」，iPhone Safari 分享菜单选择「添加到主屏幕」。从新图标首次打开后再记住设备。离线仅缓存界面资源，查看日志和执行任务仍需连接电脑。
 
 ### 让 AI 管理与运行脚本入口（CLI）
 
@@ -117,7 +130,7 @@ launcher='/Applications/Script Launcher.app/Contents/MacOS/scriptlauncher'
 
 ## 本地开发
 
-桌面端使用 MyGo 原生 UI，执行服务、CLI、SQLite 和远程 HTTP 控制台共用 Go 代码。构建使用 Go 1.27.3，版本见 `go.mod`。不需要 Node、Wails CLI 或额外的前端构建步骤。macOS 打包需要 Xcode Command Line Tools；发版脚本还需 Python 3 和 shasum。
+桌面端使用 MyGo 原生 UI，执行服务、CLI、SQLite 和远程 HTTP/HTTPS 控制台共用 Go 代码。构建使用 Go 1.27.3，版本见 `go.mod`。不需要 Node、Wails CLI 或额外的前端构建步骤。macOS 打包需要 Xcode Command Line Tools。发版脚本还需 Python 3 和 shasum。
 
 ```bash
 go mod download
@@ -137,26 +150,26 @@ SCRIPT_LAUNCHER_DATA_DIR="$(mktemp -d)" bin/scriptlauncher
 macOS 上安装 NSIS（`brew install nsis`）后可以一条命令打包全部四个文件。
 
 ```bash
-./scripts/package-release.sh 0.0.4 --installer
+./scripts/package-release.sh 0.0.5 --installer
 
 # 只生成一个 macOS 架构
-./scripts/package-release.sh 0.0.4 --target mac --mac-arch arm64
+./scripts/package-release.sh 0.0.5 --target mac --mac-arch arm64
 
 # 合并为可选的 Universal 包（默认是分架构包）
-./scripts/package-release.sh 0.0.4 --target mac --mac-arch universal
+./scripts/package-release.sh 0.0.5 --target mac --mac-arch universal
 
 # Windows 独立 EXE；在 macOS 上使用 Go 交叉编译
-./scripts/package-release.sh 0.0.4 --target windows --no-installer
+./scripts/package-release.sh 0.0.5 --target windows --no-installer
 ```
 
-产物位于 `release/v0.0.4/`，包含两个架构的 macOS DMG、Windows x64 安装版和便携版。另附许可证文件（DMG 内及发行目录）与用于校验应用文件的 `SHA256SUMS.txt`；再分发 EXE 时请一并提供许可证文件。脚本会运行测试、构建并恢复临时修改的版本元数据。`--skip-tests` 仅跳过 Go 测试和静态检查。
+产物位于 `release/v0.0.5/`，包含两个架构的 macOS DMG、Windows x64 安装版和便携版。另附许可证文件（DMG 内及发行目录）与用于校验应用文件的 `SHA256SUMS.txt`；再分发 EXE 时请一并提供许可证文件。脚本会运行测试、构建并恢复临时修改的版本元数据。`--skip-tests` 仅跳过 Go 测试和静态检查。
 
 无需 Windows 安装器时可传入 `--no-installer`。GitHub Actions 默认只生成 Windows 便携版。
 
 在下载了全部发行文件的目录中校验：
 
 ```bash
-cd release/v0.0.4
+cd release/v0.0.5
 shasum -a 256 -c SHA256SUMS.txt
 ```
 
@@ -169,13 +182,13 @@ shasum -a 256 -c SHA256SUMS.txt
 
 ### 手动打包
 
-在 **Actions → Package Release → Run workflow** 填入版本号（如 `0.0.4`），也可以使用 GitHub CLI：
+在 **Actions → Package Release → Run workflow** 填入版本号（如 `0.0.5`），也可以使用 GitHub CLI：
 
 ```bash
-gh workflow run release.yml --ref main -f version=0.0.4
+gh workflow run release.yml --ref main -f version=0.0.5
 gh run list --workflow release.yml
 gh run watch <run-id>
-gh run download <run-id> -p 'ScriptLauncher-0.0.4-*' -D release/v0.0.4
+gh run download <run-id> -p 'ScriptLauncher-0.0.5-*' -D release/v0.0.5
 ```
 
 手动运行只生成构建产物，不会创建标签或公开发布新版本。
@@ -183,11 +196,11 @@ gh run download <run-id> -p 'ScriptLauncher-0.0.4-*' -D release/v0.0.4
 ### 创建 Release 草稿
 
 ```bash
-git tag v0.0.4
-git push origin v0.0.4
+git tag v0.0.5
+git push origin v0.0.5
 ```
 
-推送新版本标签会触发打包并创建发布草稿。已公开的版本和已有附件的草稿会被保留。示例中的 v0.0.4 已发布，请在下次发版时改用新的版本号。
+推送新版本标签会触发打包并创建发布草稿。已公开的版本和已有附件的草稿会被保留。示例中的 v0.0.5 已发布，请在下次发版时改用新的版本号。
 
 ## 数据位置
 
@@ -204,7 +217,7 @@ git push origin v0.0.4
 ```text
 .
 ├── main.go                         # GUI / CLI 分发与生命周期
-├── internal/launcher/              # SQLite、任务执行、CLI、远程授权与 HTTP
+├── internal/launcher/              # SQLite、任务执行、CLI、远程授权与 HTTP/HTTPS
 │   └── remoteweb/                  # 手机和浏览器使用的独立页面
 ├── internal/desktop/               # MyGo 窗口、原生对话框、日志与通知
 ├── internal/winresources/          # Windows 资源生成工具

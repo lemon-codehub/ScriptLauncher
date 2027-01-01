@@ -2,6 +2,7 @@ package launcher
 
 import (
 	"crypto/rand"
+	"crypto/tls"
 	"database/sql"
 	"embed"
 	"encoding/base64"
@@ -69,6 +70,8 @@ type remoteListener struct {
 type remoteInterface struct {
 	RemoteAddress
 	subnet netip.Prefix
+	port   int
+	https  *TailscaleHTTPS
 }
 
 func remoteInterfaces() ([]remoteInterface, error) {
@@ -182,28 +185,82 @@ func (s *LauncherService) accessCodeForNetwork(network, mode string) (string, er
 	return code, err
 }
 
-func (s *LauncherService) StartRemoteConsole(addresses []string, port int) ([]RemoteEndpoint, error) {
-	if len(addresses) == 0 || len(addresses) > 2 || port < 1024 || port > 65535 {
-		return nil, errors.New("请选择一到两个网络地址和 1024–65535 之间的端口")
+// HTTP binds the selected private IPs. HTTPS binds only the Tailscale IP,
+// with the certificate's DNS name as its browser origin.
+type RemoteConsoleConfig struct {
+	HTTPAddresses []string
+	HTTPPort      int
+	HTTPSAddress  string
+	HTTPSPort     int
+}
+
+func (cfg RemoteConsoleConfig) Validate() error {
+	if len(cfg.HTTPAddresses) == 0 && cfg.HTTPSAddress == "" {
+		return errors.New("请至少选择一个网络地址和访问协议")
 	}
+	if len(cfg.HTTPAddresses) > 2 {
+		return errors.New("每种网络最多选择一个地址")
+	}
+	if len(cfg.HTTPAddresses) > 0 && (cfg.HTTPPort < 1024 || cfg.HTTPPort > 65535) {
+		return errors.New("HTTP 端口须为 1024–65535")
+	}
+	if cfg.HTTPSAddress != "" {
+		if cfg.HTTPSPort < 1024 || cfg.HTTPSPort > 65535 {
+			return errors.New("HTTPS 端口须为 1024–65535")
+		}
+		for _, ip := range cfg.HTTPAddresses {
+			if ip == cfg.HTTPSAddress && cfg.HTTPPort == cfg.HTTPSPort {
+				return errors.New("同一 Tailscale 地址的 HTTP 和 HTTPS 端口不能相同")
+			}
+		}
+	}
+	return nil
+}
+
+func (cfg RemoteConsoleConfig) listeners(interfaces []remoteInterface, https *TailscaleHTTPS) ([]remoteInterface, error) {
+	if err := cfg.Validate(); err != nil {
+		return nil, err
+	}
+	available := make(map[string]remoteInterface, len(interfaces))
+	for _, adapter := range interfaces {
+		available[adapter.IP] = adapter
+	}
+	var selected []remoteInterface
+	if cfg.HTTPSAddress != "" {
+		adapter, ok := available[cfg.HTTPSAddress]
+		if !ok || adapter.Network != "tailscale" || https == nil || https.ip != adapter.IP {
+			return nil, errors.New("请确认 Tailscale 地址和 HTTPS 证书匹配")
+		}
+		adapter.port, adapter.https = cfg.HTTPSPort, https
+		selected = append(selected, adapter)
+	} else if https != nil {
+		return nil, errors.New("请选择 HTTPS 地址")
+	}
+	networks := map[string]bool{}
+	for _, ip := range cfg.HTTPAddresses {
+		adapter, ok := available[ip]
+		if !ok || networks[adapter.Network] || (adapter.Network == "tailscale" && cfg.HTTPSAddress != "" && ip != cfg.HTTPSAddress) {
+			return nil, errors.New("请选择当前可用的网络地址，每种网络最多一个")
+		}
+		networks[adapter.Network] = true
+		adapter.port = cfg.HTTPPort
+		selected = append(selected, adapter)
+	}
+	return selected, nil
+}
+
+func (s *LauncherService) StartRemoteConsole(addresses []string, port int) ([]RemoteEndpoint, error) {
+	return s.StartRemoteConsoleWithPorts(RemoteConsoleConfig{HTTPAddresses: addresses, HTTPPort: port}, nil)
+}
+
+func (s *LauncherService) StartRemoteConsoleWithPorts(cfg RemoteConsoleConfig, https *TailscaleHTTPS) ([]RemoteEndpoint, error) {
 	interfaces, err := remoteInterfaces()
 	if err != nil {
 		return nil, err
 	}
-	selected := make([]remoteInterface, 0, len(addresses))
-	networks := make(map[string]bool)
-	for _, address := range addresses {
-		found := false
-		for _, adapter := range interfaces {
-			if adapter.IP == address && !networks[adapter.Network] {
-				selected = append(selected, adapter)
-				networks[adapter.Network], found = true, true
-				break
-			}
-		}
-		if !found {
-			return nil, errors.New("请选择当前可用的网络地址，每种网络最多一个")
-		}
+	selected, err := cfg.listeners(interfaces, https)
+	if err != nil {
+		return nil, err
 	}
 	s.remote.mu.Lock()
 	defer s.remote.mu.Unlock()
@@ -216,11 +273,11 @@ func (s *LauncherService) StartRemoteConsole(addresses []string, port int) ([]Re
 	if len(s.remote.listeners) != 0 {
 		return nil, errors.New("请先关闭当前的远程控制台")
 	}
-	return s.startRemoteListeners(selected, port)
+	return s.startRemoteListeners(selected)
 }
 
 // The caller holds remote.mu while binding. Start serving only after all addresses bind.
-func (s *LauncherService) startRemoteListeners(addresses []remoteInterface, port int) ([]RemoteEndpoint, error) {
+func (s *LauncherService) startRemoteListeners(addresses []remoteInterface) ([]RemoteEndpoint, error) {
 	mode, err := s.remoteAccessCodeMode()
 	if err != nil {
 		return nil, err
@@ -235,21 +292,33 @@ func (s *LauncherService) startRemoteListeners(addresses []remoteInterface, port
 			_ = listener.socket.Close()
 		}
 	}()
+	// Random codes rotate once per network on each start, not per protocol.
+	codes := make(map[string]string)
 	for _, address := range addresses {
-		host := net.JoinHostPort(address.IP, strconv.Itoa(port))
+		host := net.JoinHostPort(address.IP, strconv.Itoa(address.port))
 		socket, err := net.Listen("tcp4", host)
 		if err != nil {
 			return nil, fmt.Errorf("无法监听 %s：%w", host, err)
 		}
-		code, err := s.accessCodeForNetwork(address.Network, mode)
-		if err != nil {
-			_ = socket.Close()
-			return nil, fmt.Errorf("无法准备访问码：%w", err)
+		code, ok := codes[address.Network]
+		if !ok {
+			code, err = s.accessCodeForNetwork(address.Network, mode)
+			if err != nil {
+				_ = socket.Close()
+				return nil, fmt.Errorf("无法准备访问码：%w", err)
+			}
+			codes[address.Network] = code
 		}
 		bound := socket.Addr().String()
+		scheme := "http://"
+		if cfg := address.https; cfg != nil {
+			scheme = "https://"
+			bound = net.JoinHostPort(cfg.domain, strconv.Itoa(socket.Addr().(*net.TCPAddr).Port))
+			socket = tls.NewListener(socket, &tls.Config{MinVersion: tls.VersionTLS12, Certificates: []tls.Certificate{cfg.cert}})
+		}
 		listener := &remoteListener{
 			host: bound, subnet: address.subnet,
-			endpoint: RemoteEndpoint{URL: "http://" + bound, AccessCode: code, Network: address.Network},
+			endpoint: RemoteEndpoint{URL: scheme + bound, AccessCode: code, Network: address.Network},
 		}
 		listener.server = &http.Server{
 			Handler: s.remoteHandler(listener), MaxHeaderBytes: 16 * 1024,

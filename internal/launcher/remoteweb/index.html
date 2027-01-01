@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
     <meta name="color-scheme" content="light dark">
-    <meta name="theme-color" content="#f2f2f4" media="(prefers-color-scheme: light)">
+    <meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
     <meta name="theme-color" content="#1e1e20" media="(prefers-color-scheme: dark)">
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="mobile-web-app-capable" content="yes">
@@ -34,10 +34,19 @@
             <input id="access-code" type="password" required maxlength="64" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="输入桌面端显示的访问码">
             <button id="toggle-code" class="btn-ghost btn-compact" type="button" aria-controls="access-code" aria-pressed="false">显示</button>
           </div>
+          <div class="remember">
+            <label for="remember">记住此设备</label>
+            <button class="duration-trigger" id="remember" type="button" value="long" aria-haspopup="menu" aria-expanded="false" aria-controls="duration-menu" aria-describedby="remember-hint">
+              <span>长期记住</span>
+              <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 6 3-3 3 3m-6 4 3 3 3-3"/></svg>
+            </button>
+          </div>
+          <p id="remember-hint" class="remember-hint">使用时自动续期，连续 180 天未使用或满一年需重新验证。</p>
           <p id="login-error" class="error-banner" role="alert" hidden></p>
           <button id="connect" class="btn-primary btn-block" type="submit">连接控制台</button>
+          <button id="retry" class="btn-subtle" type="button" hidden>使用已保存的授权重试</button>
         </form>
-        <p class="login-hint">在桌面端「设置 → 远程控制台」复制此地址的访问码。</p>
+        <p class="login-hint">在电脑的「设置 → 远程控制台」查看访问码。<br>仅在个人设备和可信网络上保持连接。</p>
       </div>
     </main>
 
@@ -70,7 +79,7 @@
               <span class="theme-icon" aria-hidden="true"></span>
               <span class="theme-label">跟随系统</span>
             </button>
-            <button id="logout-desktop" class="sidebar-action sidebar-logout" type="button" title="退出连接">
+            <button id="logout-desktop" class="sidebar-action sidebar-logout" type="button" title="退出并忘记此设备">
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" x2="9" y1="12" y2="12"/></svg>
               <span>退出</span>
             </button>
@@ -111,7 +120,7 @@
               <span class="theme-icon" aria-hidden="true"></span>
             </button>
 
-            <button id="logout-mobile" class="icon-btn mobile-only" type="button" title="退出连接" aria-label="退出连接">
+            <button id="logout-mobile" class="icon-btn mobile-only" type="button" title="退出并忘记此设备" aria-label="退出并忘记此设备">
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" x2="9" y1="12" y2="12"/></svg>
             </button>
 
@@ -133,6 +142,16 @@
         </div>
 
         <section id="tasks" class="library-scroll" aria-label="远程入口列表">
+          <div id="device-prompt" class="device-prompt" hidden>
+            <span id="device-message" role="status">在此个人设备上自动连接？</span>
+            <button class="duration-trigger" id="device-duration" type="button" value="long" aria-haspopup="menu" aria-expanded="false" aria-controls="duration-menu" aria-describedby="device-hint">
+              <span>长期记住</span>
+              <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 6 3-3 3 3m-6 4 3 3 3-3"/></svg>
+            </button>
+            <button id="save-device" class="btn-primary btn-compact" type="button">记住设备</button>
+            <button id="skip-device" class="btn-ghost btn-compact" type="button">仅本次</button>
+            <p id="device-hint" class="remember-hint">使用时自动续期，连续 180 天未使用或满一年需重新验证。</p>
+          </div>
           <p id="task-error" class="error-banner" role="alert" hidden></p>
 
           <div id="empty" class="empty-state" hidden>
@@ -208,5 +227,13 @@
         </div>
       </div>
     </div>
+    <dialog id="duration-popup" aria-label="记住时长">
+      <div id="duration-menu" role="menu" aria-label="记住时长">
+        <button type="button" role="menuitemradio" value="long">长期记住</button>
+        <button type="button" role="menuitemradio" value="90">90 天</button>
+        <button type="button" role="menuitemradio" value="30">30 天</button>
+        <button type="button" role="menuitemradio" value="">仅本次</button>
+      </div>
+    </dialog>
   </body>
 </html>

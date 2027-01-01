@@ -2,6 +2,7 @@ package launcher
 
 import (
 	"encoding/json"
+	"net"
 	"net/http"
 	"net/http/httptest"
 	"net/netip"
@@ -161,7 +162,7 @@ func TestRemoteConsoleClosesListenerAndRotatesAccessCode(t *testing.T) {
 		t.Helper()
 		service.remote.mu.Lock()
 		defer service.remote.mu.Unlock()
-		endpoints, err := service.startRemoteListeners([]remoteInterface{address}, 0)
+		endpoints, err := service.startRemoteListeners([]remoteInterface{address})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -223,7 +224,7 @@ func TestRemoteConsoleDefaultFixedAccessCodesPersist(t *testing.T) {
 		t.Helper()
 		service.remote.mu.Lock()
 		defer service.remote.mu.Unlock()
-		endpoints, err := service.startRemoteListeners(addresses, 0)
+		endpoints, err := service.startRemoteListeners(addresses)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -394,4 +395,59 @@ func TestRemoteConsoleTaskMetadataAndCustomIcons(t *testing.T) {
 	if iconResp := do("/api/groups/" + strconv.FormatInt(privateGroup.ID, 10) + "/icon"); iconResp.Code != http.StatusNotFound {
 		t.Fatalf("private group icon should be 404, got %d", iconResp.Code)
 	}
+}
+
+func TestRemoteProtocolSelection(t *testing.T) {
+	const ts = "100.64.0.3"
+	const lan = "192.168.0.8"
+	all := []remoteInterface{{RemoteAddress: RemoteAddress{IP: ts, Network: "tailscale"}}, {RemoteAddress: RemoteAddress{IP: lan, Network: "lan"}}}
+	cert := &TailscaleHTTPS{ip: ts}
+	for _, tc := range []struct {
+		name  string
+		opts  RemoteConsoleConfig
+		tls   *TailscaleHTTPS
+		count int
+	}{
+		{"http", RemoteConsoleConfig{HTTPAddresses: []string{ts}, HTTPPort: 8787}, nil, 1},
+		{"https", RemoteConsoleConfig{HTTPSAddress: ts, HTTPSPort: 8788}, cert, 1},
+		{"lan and https same port", RemoteConsoleConfig{HTTPAddresses: []string{lan}, HTTPPort: 8787, HTTPSAddress: ts, HTTPSPort: 8787}, cert, 2},
+		{"all", RemoteConsoleConfig{HTTPAddresses: []string{ts, lan}, HTTPPort: 8787, HTTPSAddress: ts, HTTPSPort: 8788}, cert, 3},
+		{"collision", RemoteConsoleConfig{HTTPAddresses: []string{ts}, HTTPPort: 8787, HTTPSAddress: ts, HTTPSPort: 8787}, cert, 0},
+		{"no cert", RemoteConsoleConfig{HTTPAddresses: []string{ts}, HTTPPort: 8787, HTTPSAddress: ts, HTTPSPort: 8788}, nil, 0},
+		{"invalid HTTP", RemoteConsoleConfig{HTTPAddresses: []string{ts}, HTTPPort: 1023}, nil, 0},
+		{"invalid HTTPS", RemoteConsoleConfig{HTTPSAddress: ts, HTTPSPort: 65536}, cert, 0},
+		{"lan cannot use tailscale cert", RemoteConsoleConfig{HTTPSAddress: lan, HTTPSPort: 8788}, cert, 0},
+		{"disabled", RemoteConsoleConfig{}, nil, 0},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			got, err := tc.opts.listeners(all, tc.tls)
+			if (err != nil) != (tc.count == 0) || len(got) != tc.count {
+				t.Fatalf("listeners %d, err %v", len(got), err)
+			}
+		})
+	}
+}
+
+func TestRemoteSecondBindFailureReleasesFirstPort(t *testing.T) {
+	s := newTestService(t)
+	probe, err := net.Listen("tcp4", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	addr := probe.Addr().(*net.TCPAddr)
+	if err := probe.Close(); err != nil {
+		t.Fatal(err)
+	}
+	adapter := remoteInterface{RemoteAddress: RemoteAddress{IP: "127.0.0.1", Network: "tailscale"}, port: addr.Port}
+	if _, err := s.startRemoteListeners([]remoteInterface{adapter, adapter}); err == nil {
+		t.Fatal("expected second bind to fail")
+	}
+	if len(s.remote.listeners) != 0 {
+		t.Fatal("partially started console")
+	}
+	check, err := net.Listen("tcp4", addr.String())
+	if err != nil {
+		t.Fatal("first listener leaked", err)
+	}
+	check.Close()
 }

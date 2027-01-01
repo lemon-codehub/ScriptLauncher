@@ -39,6 +39,7 @@ type app struct {
 	editGroup     *ui.Signal[*launcher.Group]
 	confirm       *ui.Signal[*confirmation]
 	remote        *ui.Signal[*launcher.RemoteConsoleState]
+	devicesOpen   *ui.Signal[bool]
 	online        *ui.Signal[bool]
 	fileDragOver  *ui.Signal[bool]
 	images        map[[32]byte]*ui.Bitmap
@@ -86,6 +87,7 @@ func newApp(service *launcher.LauncherService) (*app, error) {
 		editGroup:    ui.NewSignal[*launcher.Group](nil),
 		confirm:      ui.NewSignal[*confirmation](nil),
 		remote:       ui.NewSignal[*launcher.RemoteConsoleState](nil),
+		devicesOpen:  ui.NewSignal(false),
 		online:       ui.NewSignal(false),
 		fileDragOver: ui.NewSignal(false),
 		images:       map[[32]byte]*ui.Bitmap{},
@@ -328,5 +330,6 @@ func (a *app) view() {
 	ui.Shortcut(ui.Cmd, ui.KeyComma, a.openSettings)
 	ui.Dialog(a.settingsOpen, a.settings)
 	ui.DialogFor(a.remote, a.remoteEditor)
+	ui.Dialog(a.devicesOpen, a.devicePanel)
 	ui.DialogFor(a.pendingBackup, a.confirmImport)
 }
