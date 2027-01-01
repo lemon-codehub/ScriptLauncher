@@ -5,13 +5,19 @@ package launcher
 import (
 	"errors"
 	"os/exec"
+	"strings"
 )
 
-func launchInTerminal(command *exec.Cmd) error {
-	line := shellJoin(command.Args)
+func launchInTerminal(command *exec.Cmd, customEnv []EnvVar) error {
+	var parts []string
 	if command.Dir != "" {
-		line = "cd " + shellJoin([]string{command.Dir}) + " && " + line
+		parts = append(parts, "cd "+shellJoin([]string{command.Dir}))
 	}
+	for _, kv := range customEnv {
+		parts = append(parts, "export "+kv.Key+"="+shellJoin([]string{kv.Value}))
+	}
+	parts = append(parts, shellJoin(command.Args))
+	line := strings.Join(parts, " && ")
 	line += `; status=$?; printf "\n\n进程已结束，退出码：%s\n" "$status"; exec bash`
 	for _, terminal := range []string{"x-terminal-emulator", "gnome-terminal", "konsole"} {
 		if _, err := exec.LookPath(terminal); err != nil {

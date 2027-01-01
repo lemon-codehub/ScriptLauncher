@@ -17,9 +17,11 @@ import (
 	"time"
 )
 
-//go:embed remoteweb/index.html remoteweb/console.css remoteweb/console.js
+//go:embed remoteweb/index.html remoteweb/console.css remoteweb/console.js remoteweb/manifest.webmanifest remoteweb/sw.js
 var remoteAssets embed.FS
 
+// LogoPNG is the macOS appicon.icon rendition shared by About and the web console.
+//
 //go:embed remoteweb/logo.png
 var LogoPNG []byte
 

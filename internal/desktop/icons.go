@@ -2,6 +2,7 @@ package desktop
 
 import (
 	"bytes"
+	"crypto/sha256"
 	_ "embed"
 	"encoding/base64"
 	"image"
@@ -12,17 +13,16 @@ import (
 	"github.com/egoist/mygo/ui"
 	"golang.org/x/image/draw"
 	_ "golang.org/x/image/webp"
+	"scriptlauncher/internal/icons"
 )
-
-//go:embed assets/lucide.tsv
-var lucideData string
 
 //go:embed assets/emoji.tsv
 var emojiData string
 
 type iconOption struct{ name, keywords string }
 
-var paths = map[string]string{}
+const vectorLimit = 256
+
 var vectors = map[string]*ui.SVG{}
 var symbols []iconOption
 var emojis = sync.OnceValue(func() []iconOption {
@@ -37,12 +37,8 @@ var emojis = sync.OnceValue(func() []iconOption {
 })
 
 func init() {
-	for line := range strings.SplitSeq(lucideData, "\n") {
-		name, path, ok := strings.Cut(line, "\t")
-		if ok {
-			paths[name] = path
-			symbols = append(symbols, iconOption{name, strings.ToLower(name)})
-		}
+	for _, name := range icons.Names() {
+		symbols = append(symbols, iconOption{name, strings.ToLower(name)})
 	}
 }
 
@@ -50,13 +46,12 @@ func vector(name string) *ui.SVG {
 	if svg := vectors[name]; svg != nil {
 		return svg
 	}
-	path := paths[name]
-	if path == "" {
-		path = paths["Terminal"]
-	}
-	svg, err := ui.ParseSVG([]byte(`<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">` + path + "</svg>"))
+	svg, err := ui.ParseSVG([]byte(`<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">` + icons.Path(name) + "</svg>"))
 	if err != nil {
 		return nil
+	}
+	if len(vectors) >= vectorLimit {
+		clear(vectors)
 	}
 	vectors[name] = svg
 	return svg
@@ -89,7 +84,9 @@ func (a *app) icon(name string, size int) {
 		return
 	}
 	if strings.HasPrefix(name, "custom:data:image/") {
-		bmp, ok := a.images[name]
+		// A data URL can be several MiB. Keep only its digest and the thumbnail.
+		key := sha256.Sum256([]byte(name))
+		bmp, ok := a.images[key]
 		if !ok {
 			_, encoded, _ := strings.Cut(name, ",")
 			data, err := base64.StdEncoding.DecodeString(encoded)
@@ -99,7 +96,7 @@ func (a *app) icon(name string, size int) {
 			if len(a.images) >= 80 {
 				clear(a.images)
 			}
-			a.images[name] = bmp
+			a.images[key] = bmp
 		}
 		if bmp != nil {
 			ui.Image(bmp).Fit(ui.Cover).Style(s.Width(size), s.Height(size), s.Radius(5))
@@ -111,20 +108,20 @@ func (a *app) icon(name string, size int) {
 
 func (a *app) iconSelector(value, color *ui.Signal[string]) {
 	open := ui.NewSignal(false)
-	button := ui.Button("").Label("选择图标").Style(s.Width(46), s.Height(46), s.Radius(12), s.Padding(0))
+	iconButton := ui.Button("").Label("选择图标").Style(s.Width(46), s.Height(46), s.Radius(12), s.Padding(0))
 	if color != nil {
-		button.Style(s.BorderWidth(0), s.TextColor(s.Hex("#ffffff")), s.Dynamic(func() s.Attr { return entryColor(color.Get(), 1).fill }))
+		iconButton.Style(s.BorderWidth(0), s.TextColor(s.Hex("#ffffff")), s.Dynamic(func() s.Attr { return entryColor(color.Get(), 1).fill }))
 	}
-	button.OnClick(func() { open.Set(true) }).Children(func() { ui.Dynamic(func() { a.icon(value.Get(), 24) }) })
+	iconButton.OnClick(func() { open.Set(true) }).Children(func() { ui.Dynamic(func() { a.icon(value.Get(), 24) }) })
 	ui.Dialog(open, func(panel ui.Element) {
-		panel.Style(s.Width(516), s.Gap(12))
+		panel.Style(sheet, s.Width(516), s.Gap(12))
 		ui.Text("选择图标").Style(title)
 		tab := ui.NewSignal(0)
 		query := ui.NewSignal("")
 		ui.Row().Style(row).Children(func() {
-			ui.Segmented(tab, "Lucide", "Emoji")
-			ui.SearchField(query).Placeholder("搜索图标").Label("搜索图标").Style(flex)
-			ui.Button("本地图片…").OnClick(func() {
+			segments(tab, "Lucide", "Emoji")
+			ui.SearchField(query).Placeholder("搜索图标").Label("搜索图标").Style(flex, s.Radius(15), s.Height(30))
+			button("本地图片…").OnClick(func() {
 				a.pick("选择自定义图标", false, true, func(path string) { value.Set(path); open.Set(false) })
 			})
 		})

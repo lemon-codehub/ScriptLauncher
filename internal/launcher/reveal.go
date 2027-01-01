@@ -9,6 +9,20 @@ import (
 )
 
 func resolveEntryPath(entry Entry) (string, error) {
+	if entry.IsWorkflow() {
+		return "", errors.New("组合工作流没有关联的本地脚本文件")
+	}
+	if entry.InlineScript {
+		if dir := strings.TrimSpace(entry.WorkingDirectory); dir != "" {
+			expanded := expandHome(dir)
+			if absolute, err := filepath.Abs(expanded); err == nil {
+				if _, statErr := os.Stat(absolute); statErr == nil {
+					return absolute, nil
+				}
+			}
+		}
+		return "", errors.New("内联脚本片段没有关联的本地脚本文件")
+	}
 	path := expandHome(strings.TrimSpace(entry.ScriptPath))
 	if path == "" {
 		return "", errors.New("脚本路径为空")

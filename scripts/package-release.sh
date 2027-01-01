@@ -241,11 +241,11 @@ package_macos_arch() {
   cp build/darwin/icons.icns build/darwin/Assets.car "$contents/Resources/"
   if [[ "$mac_arch" == "universal" ]]; then
     for cpu in arm64 amd64; do
-      GOOS=darwin GOARCH="$cpu" CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o "$BACKUP_DIR/$cpu-bin" .
+      GOOS=darwin GOARCH="$cpu" CGO_ENABLED=0 go build -trimpath -ldflags="-s -w -X scriptlauncher/internal/desktop.version=$VERSION" -o "$BACKUP_DIR/$cpu-bin" .
     done
     lipo -create -output "$binary" "$BACKUP_DIR/arm64-bin" "$BACKUP_DIR/amd64-bin"
   else
-    GOOS=darwin GOARCH="$mac_arch" CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o "$binary" .
+    GOOS=darwin GOARCH="$mac_arch" CGO_ENABLED=0 go build -trimpath -ldflags="-s -w -X scriptlauncher/internal/desktop.version=$VERSION" -o "$binary" .
   fi
   codesign --force --sign - "$mac_app_source"
   codesign --verify --deep --strict "$mac_app_source"
@@ -280,7 +280,7 @@ if [[ "$TARGET" == "all" || "$TARGET" == "windows" ]]; then
     resfile="launcher_$$_windows_${WINDOWS_ARCH}.syso"
     go run ./internal/winresources "$WINDOWS_ARCH" "$resfile"
     trap 'rm -f "$resfile"' EXIT
-    GOOS=windows GOARCH="$WINDOWS_ARCH" CGO_ENABLED=0 go build -trimpath -ldflags="-s -w -H windowsgui" -o "$WINDOWS_SOURCE" .
+    GOOS=windows GOARCH="$WINDOWS_ARCH" CGO_ENABLED=0 go build -trimpath -ldflags="-s -w -X scriptlauncher/internal/desktop.version=$VERSION -H windowsgui" -o "$WINDOWS_SOURCE" .
   )
   cp "$WINDOWS_SOURCE" "$WINDOWS_EXE"
 

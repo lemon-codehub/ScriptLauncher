@@ -71,6 +71,7 @@ func (q *eventQueue) flush() {
 type task struct {
 	id                int64
 	name, status, log string
+	written           int64
 }
 
 type history []task
@@ -107,6 +108,7 @@ func (h history) update(e launcher.ExecutionEvent) history {
 	t := &h[i]
 	switch e.Kind {
 	case "output":
+		t.written += int64(len(e.Text))
 		t.log = tail(t.log + e.Text)
 	case "finished":
 		t.status = e.Status
@@ -148,22 +150,97 @@ func statusName(status string) string {
 func (a *app) apply(events []launcher.ExecutionEvent) {
 	h := slices.Clone(a.runs.Peek())
 	refresh := false
+	trayChanged := false
 	for _, e := range events {
 		h = h.update(e)
 		if e.Kind == "started" {
 			a.showLog(e.EntryID)
 			refresh = true
+			trayChanged = true
+		} else if e.Kind == "finished" {
+			trayChanged = true
 		}
 	}
 	a.runs.Set(h)
 	if refresh {
 		a.refresh()
+	} else if trayChanged {
+		a.refreshTrayMenu()
 	}
 }
 
 func (a *app) showLog(id int64) {
 	a.logHidden.Set(false)
 	a.current.Set(id)
+}
+
+func (a *app) clearLog(id int64) {
+	if id == 0 {
+		return
+	}
+	h := slices.Clone(a.runs.Peek())
+	for i, t := range h {
+		if t.id == id {
+			h[i].log = ""
+			h[i].written = 0
+		}
+	}
+	a.runs.Set(h)
+}
+
+func (a *app) closeTab(id int64) {
+	h := slices.Clone(a.runs.Peek())
+	idx := slices.IndexFunc(h, func(t task) bool { return t.id == id })
+	if idx < 0 || h[idx].status == "running" {
+		return
+	}
+	h = slices.Delete(h, idx, idx+1)
+	a.runs.Set(h)
+	if a.current.Peek() == id {
+		if len(h) == 0 {
+			a.current.Set(0)
+		} else if idx < len(h) {
+			a.current.Set(h[idx].id)
+		} else {
+			a.current.Set(h[len(h)-1].id)
+		}
+	}
+}
+
+func (a *app) closeOtherFinishedTabs(keepID int64) {
+	h := slices.Clone(a.runs.Peek())
+	kept := make(history, 0, len(h))
+	for _, t := range h {
+		if t.id == keepID || t.status == "running" {
+			kept = append(kept, t)
+		}
+	}
+	a.runs.Set(kept)
+	if kept.find(a.current.Peek()).id == 0 {
+		if len(kept) > 0 {
+			a.current.Set(kept[0].id)
+		} else {
+			a.current.Set(0)
+		}
+	}
+}
+
+func (a *app) closeAllFinishedTabs() {
+	h := slices.Clone(a.runs.Peek())
+	kept := make(history, 0, len(h))
+	for _, t := range h {
+		if t.status == "running" {
+			kept = append(kept, t)
+		}
+	}
+	a.runs.Set(kept)
+	if kept.find(a.current.Peek()).id == 0 {
+		if len(kept) > 0 {
+			a.current.Set(kept[0].id)
+		} else {
+			a.current.Set(0)
+		}
+	}
 }
 
 func (a *app) start(id int64) {
@@ -177,7 +254,7 @@ func (a *app) start(id int64) {
 func (a *app) stop(id int64) {
 	c := a.ctx
 	go func() {
-		if err := a.service.StopEntry(id); err != nil {
+		if err := a.service.StopEntry(id); err != nil && c != nil {
 			c.Post(func() { a.report(err) })
 		}
 	}()

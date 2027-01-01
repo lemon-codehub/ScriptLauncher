@@ -14,7 +14,7 @@
     !define INFO_PRODUCTNAME "Script Launcher"
 !endif
 !ifndef INFO_PRODUCTVERSION
-    !define INFO_PRODUCTVERSION "0.0.3"
+    !define INFO_PRODUCTVERSION "0.0.4"
 !endif
 !ifndef INFO_COPYRIGHT
     !define INFO_COPYRIGHT "Copyright 2026 Script Launcher"

@@ -58,13 +58,19 @@ func nowString() string {
 }
 
 func (s *LauncherService) GetState() (AppState, error) {
+	return readState(s.db)
+}
+
+func readState(db interface {
+	Query(string, ...any) (*sql.Rows, error)
+}) (AppState, error) {
 	state := AppState{
 		Groups:   []Group{},
 		Entries:  []Entry{},
 		Settings: []Setting{},
 	}
 
-	groupRows, err := s.db.Query(`
+	groupRows, err := db.Query(`
 		SELECT id, name, icon, sort_order, created_at, updated_at
 		FROM groups ORDER BY sort_order, id
 	`)
@@ -79,13 +85,13 @@ func (s *LauncherService) GetState() (AppState, error) {
 		}
 		state.Groups = append(state.Groups, group)
 	}
-	if err := groupRows.Close(); err != nil {
+	if err := errors.Join(groupRows.Err(), groupRows.Close()); err != nil {
 		return state, err
 	}
 
-	entryRows, err := s.db.Query(`
-		SELECT id, group_id, name, icon, color, script_path, working_directory, arguments,
-		       show_terminal, allow_remote, sort_order, click_count, last_clicked_at, created_at, updated_at
+	entryRows, err := db.Query(`
+		SELECT id, group_id, name, icon, color, entry_kind, script_path, inline_script, working_directory, arguments,
+		       env_vars, workflow_mode, shortcut, show_terminal, allow_remote, sort_order, click_count, last_clicked_at, created_at, updated_at
 		FROM entries ORDER BY group_id, sort_order, id
 	`)
 	if err != nil {
@@ -94,8 +100,9 @@ func (s *LauncherService) GetState() (AppState, error) {
 	for entryRows.Next() {
 		var entry Entry
 		if err := entryRows.Scan(
-			&entry.ID, &entry.GroupID, &entry.Name, &entry.Icon, &entry.Color, &entry.ScriptPath,
-			&entry.WorkingDirectory, &entry.Arguments, &entry.ShowTerminal, &entry.AllowRemote, &entry.SortOrder,
+			&entry.ID, &entry.GroupID, &entry.Name, &entry.Icon, &entry.Color, &entry.EntryKind, &entry.ScriptPath,
+			&entry.InlineScript, &entry.WorkingDirectory, &entry.Arguments, &entry.EnvVars,
+			&entry.WorkflowMode, &entry.Shortcut, &entry.ShowTerminal, &entry.AllowRemote, &entry.SortOrder,
 			&entry.ClickCount, &entry.LastClickedAt,
 			&entry.CreatedAt, &entry.UpdatedAt,
 		); err != nil {
@@ -104,11 +111,21 @@ func (s *LauncherService) GetState() (AppState, error) {
 		}
 		state.Entries = append(state.Entries, entry)
 	}
-	if err := entryRows.Close(); err != nil {
+	if err := errors.Join(entryRows.Err(), entryRows.Close()); err != nil {
 		return state, err
 	}
 
-	settingRows, err := s.db.Query("SELECT key, value FROM settings ORDER BY key")
+	stepsByWorkflow, err := loadAllWorkflowSteps(db)
+	if err != nil {
+		return state, err
+	}
+	for i := range state.Entries {
+		if state.Entries[i].IsWorkflow() {
+			state.Entries[i].WorkflowSteps = stepsByWorkflow[state.Entries[i].ID]
+		}
+	}
+
+	settingRows, err := db.Query("SELECT key, value FROM settings ORDER BY key")
 	if err != nil {
 		return state, err
 	}
@@ -195,38 +212,53 @@ func (s *LauncherService) CreateEntry(input EntryInput) (Entry, error) {
 }
 
 func (s *LauncherService) createEntry(input EntryInput, reuseExisting bool) (Entry, bool, error) {
-	input, err := s.validateEntryInput(input)
+	input, err := s.validateEntryInput(0, input)
 	if err != nil {
 		return Entry{}, false, err
 	}
+	tx, err := s.db.Begin()
+	if err != nil {
+		return Entry{}, false, err
+	}
+	defer tx.Rollback()
+
 	now := nowString()
 	var id int64
-	err = s.db.QueryRow(`
-		INSERT INTO entries(
-			group_id, name, icon, color, script_path, working_directory, arguments,
-			show_terminal, allow_remote, sort_order, created_at, updated_at
-		)
-		SELECT ?, ?, ?, ?, ?, ?, ?, ?, ?,
-		       (SELECT COALESCE(MAX(sort_order), -1) + 1 FROM entries WHERE group_id = ?), ?, ?
-		WHERE NOT ? OR NOT EXISTS (
-			SELECT 1 FROM entries WHERE group_id = ? AND name = ? AND script_path = ?
-			AND working_directory = ? AND arguments = ? AND show_terminal = ?
-		)
-		RETURNING id
-	`, input.GroupID, input.Name, input.Icon, input.Color, input.ScriptPath, input.WorkingDirectory,
-		input.Arguments, input.ShowTerminal, input.AllowRemote, input.GroupID, now, now,
-		reuseExisting, input.GroupID, input.Name, input.ScriptPath, input.WorkingDirectory,
-		input.Arguments, input.ShowTerminal).Scan(&id)
-	created := err == nil
-	if reuseExisting && errors.Is(err, sql.ErrNoRows) {
-		err = s.db.QueryRow(`
-			SELECT id FROM entries WHERE group_id = ? AND name = ? AND script_path = ?
-			AND working_directory = ? AND arguments = ? AND show_terminal = ?
+	created := false
+	if reuseExisting && input.EntryKind != EntryKindWorkflow {
+		err = tx.QueryRow(`
+			SELECT id FROM entries WHERE group_id = ? AND name = ? AND entry_kind = ? AND script_path = ?
+			AND inline_script = ? AND working_directory = ? AND arguments = ? AND env_vars = ? AND show_terminal = ?
 			ORDER BY id LIMIT 1
-		`, input.GroupID, input.Name, input.ScriptPath, input.WorkingDirectory,
-			input.Arguments, input.ShowTerminal).Scan(&id)
+		`, input.GroupID, input.Name, input.EntryKind, input.ScriptPath, input.InlineScript, input.WorkingDirectory,
+			input.Arguments, input.EnvVars, input.ShowTerminal).Scan(&id)
+		if err != nil && !errors.Is(err, sql.ErrNoRows) {
+			return Entry{}, false, err
+		}
 	}
-	if err != nil {
+	if id == 0 {
+		err = tx.QueryRow(`
+			INSERT INTO entries(
+				group_id, name, icon, color, entry_kind, script_path, inline_script, working_directory, arguments,
+				env_vars, workflow_mode, shortcut, show_terminal, allow_remote, sort_order, created_at, updated_at
+			)
+			SELECT ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?,
+			       (SELECT COALESCE(MAX(sort_order), -1) + 1 FROM entries WHERE group_id = ?), ?, ?
+			RETURNING id
+		`, input.GroupID, input.Name, input.Icon, input.Color, input.EntryKind, input.ScriptPath, input.InlineScript,
+			input.WorkingDirectory, input.Arguments, input.EnvVars, input.WorkflowMode, input.Shortcut,
+			input.ShowTerminal, input.AllowRemote, input.GroupID, now, now).Scan(&id)
+		if err != nil {
+			return Entry{}, false, err
+		}
+		if input.EntryKind == EntryKindWorkflow {
+			if err := replaceWorkflowSteps(tx, id, input.WorkflowSteps); err != nil {
+				return Entry{}, false, err
+			}
+		}
+		created = true
+	}
+	if err := tx.Commit(); err != nil {
 		return Entry{}, false, err
 	}
 	entry, err := s.getEntry(id)
@@ -236,13 +268,19 @@ func (s *LauncherService) createEntry(input EntryInput, reuseExisting bool) (Ent
 func (s *LauncherService) UpdateEntry(id int64, input EntryInput) (Entry, error) {
 	s.executionsMu.Lock()
 	defer s.executionsMu.Unlock()
-	input, err := s.validateEntryInput(input)
+	input, err := s.validateEntryInput(id, input)
 	if err != nil {
 		return Entry{}, err
 	}
+	tx, err := s.db.Begin()
+	if err != nil {
+		return Entry{}, err
+	}
+	defer tx.Rollback()
+
 	var oldGroupID int64
 	var oldSortOrder int
-	if err := s.db.QueryRow("SELECT group_id, sort_order FROM entries WHERE id = ?", id).Scan(&oldGroupID, &oldSortOrder); err != nil {
+	if err := tx.QueryRow("SELECT group_id, sort_order FROM entries WHERE id = ?", id).Scan(&oldGroupID, &oldSortOrder); err != nil {
 		if errors.Is(err, sql.ErrNoRows) {
 			return Entry{}, errors.New("入口不存在")
 		}
@@ -250,21 +288,33 @@ func (s *LauncherService) UpdateEntry(id int64, input EntryInput) (Entry, error)
 	}
 	sortOrder := oldSortOrder
 	if oldGroupID != input.GroupID {
-		if err := s.db.QueryRow(
+		if err := tx.QueryRow(
 			"SELECT COALESCE(MAX(sort_order), -1) + 1 FROM entries WHERE group_id = ?", input.GroupID,
 		).Scan(&sortOrder); err != nil {
 			return Entry{}, err
 		}
 	}
 	now := nowString()
-	_, err = s.db.Exec(`
+	_, err = tx.Exec(`
 		UPDATE entries SET
-			group_id = ?, name = ?, icon = ?, color = ?, script_path = ?, working_directory = ?,
-			arguments = ?, show_terminal = ?, allow_remote = ?, sort_order = ?, updated_at = ?
+			group_id = ?, name = ?, icon = ?, color = ?, entry_kind = ?, script_path = ?, inline_script = ?, working_directory = ?,
+			arguments = ?, env_vars = ?, workflow_mode = ?, shortcut = ?, show_terminal = ?, allow_remote = ?, sort_order = ?, updated_at = ?
 		WHERE id = ?
-	`, input.GroupID, input.Name, input.Icon, input.Color, input.ScriptPath, input.WorkingDirectory,
-		input.Arguments, input.ShowTerminal, input.AllowRemote, sortOrder, now, id)
+	`, input.GroupID, input.Name, input.Icon, input.Color, input.EntryKind, input.ScriptPath, input.InlineScript, input.WorkingDirectory,
+		input.Arguments, input.EnvVars, input.WorkflowMode, input.Shortcut, input.ShowTerminal, input.AllowRemote, sortOrder, now, id)
 	if err != nil {
+		return Entry{}, err
+	}
+	if input.EntryKind == EntryKindWorkflow {
+		if err := replaceWorkflowSteps(tx, id, input.WorkflowSteps); err != nil {
+			return Entry{}, err
+		}
+	} else {
+		if _, err := tx.Exec("DELETE FROM workflow_steps WHERE workflow_id = ?", id); err != nil {
+			return Entry{}, err
+		}
+	}
+	if err := tx.Commit(); err != nil {
 		return Entry{}, err
 	}
 	return s.getEntry(id)
@@ -278,6 +328,72 @@ func (s *LauncherService) DeleteEntry(id int64) error {
 		return err
 	}
 	return requireAffected(result, "入口不存在")
+}
+
+// DuplicateEntry creates a copy of an existing entry right after it in the same group.
+// Remote execution permission and usage counters are reset for safety.
+func (s *LauncherService) DuplicateEntry(id int64) (Entry, error) {
+	original, err := s.getEntry(id)
+	if err != nil {
+		return Entry{}, err
+	}
+	tx, err := s.db.Begin()
+	if err != nil {
+		return Entry{}, err
+	}
+	defer tx.Rollback()
+
+	rows, err := tx.Query("SELECT name FROM entries WHERE group_id = ?", original.GroupID)
+	if err != nil {
+		return Entry{}, err
+	}
+	usedNames := map[string]bool{}
+	for rows.Next() {
+		var name string
+		if err := rows.Scan(&name); err != nil {
+			rows.Close()
+			return Entry{}, err
+		}
+		usedNames[name] = true
+	}
+	if err := rows.Close(); err != nil {
+		return Entry{}, err
+	}
+
+	copyName := original.Name + " 副本"
+	for index := 2; usedNames[copyName]; index++ {
+		copyName = fmt.Sprintf("%s 副本 %d", original.Name, index)
+	}
+
+	if _, err := tx.Exec(
+		"UPDATE entries SET sort_order = sort_order + 1 WHERE group_id = ? AND sort_order > ?",
+		original.GroupID, original.SortOrder,
+	); err != nil {
+		return Entry{}, err
+	}
+	now := nowString()
+	var newID int64
+	err = tx.QueryRow(`
+		INSERT INTO entries(
+			group_id, name, icon, color, entry_kind, script_path, inline_script, working_directory, arguments,
+			env_vars, workflow_mode, shortcut, show_terminal, allow_remote, sort_order, click_count, last_clicked_at, created_at, updated_at
+		) VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, '', ?, 0, ?, 0, '', ?, ?)
+		RETURNING id
+	`, original.GroupID, copyName, original.Icon, original.Color, original.EntryKind, original.ScriptPath, original.InlineScript,
+		original.WorkingDirectory, original.Arguments, original.EnvVars, original.WorkflowMode, original.ShowTerminal,
+		original.SortOrder+1, now, now).Scan(&newID)
+	if err != nil {
+		return Entry{}, err
+	}
+	if original.IsWorkflow() {
+		if err := replaceWorkflowSteps(tx, newID, original.WorkflowSteps); err != nil {
+			return Entry{}, err
+		}
+	}
+	if err := tx.Commit(); err != nil {
+		return Entry{}, err
+	}
+	return s.getEntry(newID)
 }
 
 func (s *LauncherService) MoveEntry(id int64, targetGroupID int64) (Entry, error) {
@@ -329,32 +445,105 @@ func (s *LauncherService) RevealEntry(id int64) error {
 	return nil
 }
 
-func (s *LauncherService) validateEntryInput(input EntryInput) (EntryInput, error) {
+func (s *LauncherService) validateEntryInput(selfID int64, input EntryInput) (EntryInput, error) {
 	input.Name = strings.TrimSpace(input.Name)
 	input.Icon = strings.TrimSpace(input.Icon)
-	input.ScriptPath = strings.TrimSpace(input.ScriptPath)
-	input.WorkingDirectory = strings.TrimSpace(input.WorkingDirectory)
-	input.Arguments = strings.TrimSpace(input.Arguments)
+	input.Shortcut = strings.TrimSpace(input.Shortcut)
+	if input.EntryKind == "" {
+		input.EntryKind = EntryKindCommand
+	}
+	if input.EntryKind != EntryKindCommand && input.EntryKind != EntryKindWorkflow {
+		return input, errors.New("不支持的入口类型")
+	}
 	if input.Name == "" {
 		return input, errors.New("入口名称不能为空")
 	}
+	if err := s.requireGroup(input.GroupID); err != nil {
+		return input, err
+	}
+	if input.Shortcut != "" {
+		var conflictName string
+		err := s.db.QueryRow(
+			"SELECT name FROM entries WHERE LOWER(shortcut) = LOWER(?) AND id != ? LIMIT 1",
+			input.Shortcut, selfID,
+		).Scan(&conflictName)
+		if err == nil {
+			return input, fmt.Errorf("全局快捷键已被入口「%s」占用", conflictName)
+		}
+		if !errors.Is(err, sql.ErrNoRows) {
+			return input, err
+		}
+	}
+
+	if input.EntryKind == EntryKindWorkflow {
+		if input.WorkflowMode == "" {
+			input.WorkflowMode = WorkflowModeSequential
+		}
+		if input.WorkflowMode != WorkflowModeSequential && input.WorkflowMode != WorkflowModeParallel {
+			return input, errors.New("工作流模式仅支持串行或并行")
+		}
+		input.ScriptPath = ""
+		input.InlineScript = false
+		input.WorkingDirectory = ""
+		input.Arguments = ""
+		input.EnvVars = ""
+		input.ShowTerminal = false
+		if input.Icon == "" {
+			input.Icon = "Workflow"
+		}
+		if err := s.validateWorkflowSteps(selfID, input.WorkflowSteps); err != nil {
+			return input, err
+		}
+		if input.AllowRemote {
+			candidate := Entry{ID: selfID, EntryKind: EntryKindWorkflow, WorkflowSteps: input.WorkflowSteps}
+			if !s.EntrySupportsRemote(candidate) {
+				return input, errors.New("工作流包含系统终端或 macOS App 步骤，暂不支持远程执行")
+			}
+		}
+		return input, nil
+	}
+
+	input.WorkflowMode = WorkflowModeSequential
+	input.WorkflowSteps = nil
+	if input.InlineScript {
+		input.ScriptPath = strings.TrimSpace(strings.ReplaceAll(input.ScriptPath, "\r\n", "\n"))
+	} else {
+		input.ScriptPath = strings.TrimSpace(input.ScriptPath)
+	}
+	input.WorkingDirectory = strings.TrimSpace(input.WorkingDirectory)
+	input.Arguments = strings.TrimSpace(input.Arguments)
+	envVars, err := NormalizeEnvVars(input.EnvVars)
+	if err != nil {
+		return input, err
+	}
+	input.EnvVars = envVars
 	if input.ScriptPath == "" {
+		if input.InlineScript {
+			return input, errors.New("内联脚本内容不能为空")
+		}
 		return input, errors.New("脚本路径或命令不能为空")
 	}
-	if input.AllowRemote && !SupportsRemoteExecution(input.ScriptPath, input.ShowTerminal) {
+	if input.AllowRemote && !SupportsRemoteExecutionFor(input.ScriptPath, input.ShowTerminal, input.InlineScript) {
 		return input, errors.New("系统终端模式和 macOS App 不支持远程执行")
 	}
 	if input.Icon == "" {
 		input.Icon = "Terminal"
 	}
-	if err := s.requireGroup(input.GroupID); err != nil {
-		return input, err
-	}
 	return input, nil
 }
 
 func SupportsRemoteExecution(path string, showTerminal bool) bool {
-	return !showTerminal && !strings.EqualFold(filepath.Ext(path), ".app")
+	return SupportsRemoteExecutionFor(path, showTerminal, false)
+}
+
+func SupportsRemoteExecutionFor(path string, showTerminal, inlineScript bool) bool {
+	if showTerminal {
+		return false
+	}
+	if inlineScript {
+		return true
+	}
+	return !strings.EqualFold(filepath.Ext(path), ".app")
 }
 
 func (s *LauncherService) requireGroup(id int64) error {
@@ -371,19 +560,30 @@ func (s *LauncherService) requireGroup(id int64) error {
 func (s *LauncherService) getEntry(id int64) (Entry, error) {
 	var entry Entry
 	err := s.db.QueryRow(`
-		SELECT id, group_id, name, icon, color, script_path, working_directory, arguments,
-		       show_terminal, allow_remote, sort_order, click_count, last_clicked_at, created_at, updated_at
+		SELECT id, group_id, name, icon, color, entry_kind, script_path, inline_script, working_directory, arguments,
+		       env_vars, workflow_mode, shortcut, show_terminal, allow_remote, sort_order, click_count, last_clicked_at, created_at, updated_at
 		FROM entries WHERE id = ?
 	`, id).Scan(
-		&entry.ID, &entry.GroupID, &entry.Name, &entry.Icon, &entry.Color, &entry.ScriptPath,
-		&entry.WorkingDirectory, &entry.Arguments, &entry.ShowTerminal, &entry.AllowRemote,
+		&entry.ID, &entry.GroupID, &entry.Name, &entry.Icon, &entry.Color, &entry.EntryKind, &entry.ScriptPath,
+		&entry.InlineScript, &entry.WorkingDirectory, &entry.Arguments, &entry.EnvVars,
+		&entry.WorkflowMode, &entry.Shortcut, &entry.ShowTerminal, &entry.AllowRemote,
 		&entry.SortOrder, &entry.ClickCount, &entry.LastClickedAt,
 		&entry.CreatedAt, &entry.UpdatedAt,
 	)
 	if errors.Is(err, sql.ErrNoRows) {
 		return Entry{}, errors.New("入口不存在")
 	}
-	return entry, err
+	if err != nil {
+		return Entry{}, err
+	}
+	if entry.IsWorkflow() {
+		steps, err := loadWorkflowSteps(s.db, entry.ID)
+		if err != nil {
+			return Entry{}, err
+		}
+		entry.WorkflowSteps = steps
+	}
+	return entry, nil
 }
 
 func (s *LauncherService) recordEntryClick(id int64, clickedAt string) error {

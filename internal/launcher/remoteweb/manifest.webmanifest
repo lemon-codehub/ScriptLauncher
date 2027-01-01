@@ -1,0 +1,19 @@
+{
+  "name": "Script Launcher 远程控制台",
+  "short_name": "Script Launcher",
+  "description": "通过 Tailscale 或局域网远程运行授权脚本、查看实时日志和停止任务",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#f2f2f4",
+  "theme_color": "#007aff",
+  "icons": [
+    {
+      "src": "/logo.png?v=2",
+      "sizes": "1024x1024",
+      "type": "image/png",
+      "purpose": "any"
+    }
+  ]
+}

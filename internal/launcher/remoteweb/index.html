@@ -4,92 +4,209 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
     <meta name="color-scheme" content="light dark">
+    <meta name="theme-color" content="#f2f2f4" media="(prefers-color-scheme: light)">
+    <meta name="theme-color" content="#1e1e20" media="(prefers-color-scheme: dark)">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="default">
+    <meta name="apple-mobile-web-app-title" content="Script Launcher">
     <title>远程控制台 · Script Launcher</title>
-    <link rel="icon" type="image/png" href="/logo.png">
+    <link rel="manifest" href="/manifest.webmanifest">
+    <link rel="icon" type="image/png" href="/logo.png?v=2">
+    <link rel="apple-touch-icon" href="/logo.png?v=2">
     <link rel="stylesheet" href="/console.css">
     <script src="/console.js" defer></script>
   </head>
   <body>
-    <header class="topbar">
-      <div class="shell bar-inner">
-        <div class="brand">
-          <img src="/logo.png" alt="" width="36" height="36">
-          <span>Script Launcher</span>
+    <main id="login" class="login-screen">
+      <div class="login-card">
+        <div class="login-brand">
+          <img src="/logo.png?v=2" alt="" width="62" height="62" class="login-logo">
+          <div class="login-brand-text">
+            <h1>Script Launcher</h1>
+            <p class="login-subtitle">远程控制台</p>
+          </div>
         </div>
-        <div id="session" class="session" hidden>
-          <span id="connection" class="connection" role="status">已连接</span>
-          <button id="logout" class="button subtle" type="button">退出</button>
-        </div>
-      </div>
-    </header>
-    <main class="shell">
-      <section id="login" class="login">
-        <div class="login-heading">
-          <p id="login-host" class="host"></p>
-          <h1>远程控制台</h1>
-          <p>在桌面端打开远程控制台，复制此地址的访问码。</p>
-        </div>
-        <div class="panel login-panel">
-          <form id="login-form" method="post">
-            <label for="access-code">访问码</label>
-            <div class="code-field">
-              <input id="access-code" type="password" required maxlength="64" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="粘贴访问码">
-              <button id="toggle-code" class="button subtle" type="button" aria-controls="access-code" aria-pressed="false">显示</button>
-            </div>
-            <p id="login-error" class="error" role="alert" hidden></p>
-            <button id="connect" class="button primary" type="submit">连接控制台<span aria-hidden="true">↗</span></button>
-          </form>
-        </div>
-      </section>
-      <div id="console" class="console" data-view="tasks" hidden>
-        <div class="workspace-title">
-          <h1>远程控制台</h1>
-          <span id="workspace-host" class="host"></span>
-        </div>
-        <nav class="mobile-nav" aria-label="控制台视图">
-          <button id="show-tasks" class="button" type="button" aria-controls="tasks" aria-pressed="true">任务</button>
-          <button id="show-logs" class="button" type="button" aria-controls="execution" aria-pressed="false">日志 <span id="running-indicator" aria-label="任务运行中" hidden></span></button>
-        </nav>
-        <div class="workspace">
-          <section id="tasks" class="panel tasks" aria-labelledby="tasks-title">
-            <div class="section-heading">
-              <div class="heading-label"><h2 id="tasks-title">任务</h2><span id="task-count" class="count"></span></div>
-              <button id="refresh" class="button subtle" type="button"><span aria-hidden="true">↻</span>刷新</button>
-            </div>
-            <div id="search" class="search" hidden>
-              <label for="task-search" class="sr-only">搜索任务</label>
-              <input id="task-search" type="search" placeholder="搜索任务或分组" autocomplete="off">
-              <span class="search-icon" aria-hidden="true"></span>
-            </div>
-            <p id="task-error" class="error" role="alert" hidden></p>
-            <div id="empty" class="empty" hidden>
-              <strong id="empty-title"></strong>
-              <p id="empty-description"></p>
-            </div>
-            <div id="task-list" class="task-list"></div>
-          </section>
-          <section id="execution" class="panel execution" aria-labelledby="execution-title">
-            <div class="section-heading log-heading">
-              <div class="execution-heading">
-                <h2 id="execution-title" tabindex="-1">执行日志</h2>
-                <p id="status" class="execution-meta" role="status" hidden><span id="run-status" class="badge"></span><span id="run-details"></span></p>
-              </div>
-              <div class="execution-actions">
-                <button id="copy-log" class="button subtle" type="button" hidden>复制日志</button>
-                <button id="stop" class="button danger" type="button" hidden><span aria-hidden="true" class="stop-icon"></span>停止任务</button>
-              </div>
-            </div>
-            <p id="log-error" class="error" role="alert" hidden></p>
-            <div id="terminal" class="terminal">
-              <div class="terminal-bar"><span class="prompt" aria-hidden="true">›_</span>任务输出</div>
-              <div id="log-empty" class="log-empty"><p>运行任务或选择「查看日志」</p></div>
-              <pre id="log" class="log" tabindex="0" aria-label="任务输出" hidden></pre>
-              <button id="jump-end" class="button jump-end" type="button" hidden>↓ 最新输出</button>
-            </div>
-            <p id="copy-notice" class="sr-only" role="status"></p>
-          </section>
-        </div>
+        <p id="login-host" class="host-pill"></p>
+        <form id="login-form" class="login-form" method="post">
+          <label for="access-code" class="field-label">访问码</label>
+          <div class="code-field">
+            <input id="access-code" type="password" required maxlength="64" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="输入桌面端显示的访问码">
+            <button id="toggle-code" class="btn-ghost btn-compact" type="button" aria-controls="access-code" aria-pressed="false">显示</button>
+          </div>
+          <p id="login-error" class="error-banner" role="alert" hidden></p>
+          <button id="connect" class="btn-primary btn-block" type="submit">连接控制台</button>
+        </form>
+        <p class="login-hint">在桌面端「设置 → 远程控制台」复制此地址的访问码。</p>
       </div>
     </main>
+
+    <div id="console" class="app-shell" data-log-state="closed" hidden>
+      <aside class="sidebar" aria-label="分组导航">
+        <div class="sidebar-brand">
+          <img src="/logo.png?v=2" alt="" width="30" height="30" class="brand-icon">
+          <span class="brand-name">Script Launcher</span>
+          <span id="connection-desktop" class="conn-dot" role="status" title="已连接" aria-label="已连接"></span>
+        </div>
+
+        <div class="sidebar-scroll">
+          <p class="sidebar-label">资料库</p>
+          <button id="nav-all" class="nav-item" type="button" data-group-id="0" aria-current="page">
+            <span class="nav-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12.83 2.18a2 2 0 0 0-1.66 0L2.6 6.08a1 1 0 0 0 0 1.83l8.58 3.91a2 2 0 0 0 1.66 0l8.58-3.9a1 1 0 0 0 0-1.83z"/><path d="M2 12a1 1 0 0 0 .58.91l8.6 3.91a2 2 0 0 0 1.65 0l8.58-3.9A1 1 0 0 0 22 12"/><path d="M2 17a1 1 0 0 0 .58.91l8.6 3.91a2 2 0 0 0 1.65 0l8.58-3.9A1 1 0 0 0 22 17"/></svg>
+            </span>
+            <span class="nav-name">全部入口</span>
+            <span id="nav-all-count" class="nav-count">0</span>
+          </button>
+
+          <p class="sidebar-label sidebar-label-folders" id="sidebar-folders-label" hidden>文件夹</p>
+          <nav id="sidebar-groups" class="sidebar-groups" aria-label="文件夹"></nav>
+        </div>
+
+        <div class="sidebar-footer">
+          <p id="workspace-host" class="sidebar-host"></p>
+          <div class="sidebar-footer-actions">
+            <button id="theme-toggle-desktop" class="sidebar-action" type="button" title="切换外观">
+              <span class="theme-icon" aria-hidden="true"></span>
+              <span class="theme-label">跟随系统</span>
+            </button>
+            <button id="logout-desktop" class="sidebar-action sidebar-logout" type="button" title="退出连接">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" x2="9" y1="12" y2="12"/></svg>
+              <span>退出</span>
+            </button>
+          </div>
+        </div>
+      </aside>
+
+      <div class="workspace-main">
+        <header class="main-header">
+          <div class="header-left">
+            <img src="/logo.png?v=2" alt="" width="32" height="32" class="mobile-brand-icon">
+            <div class="header-title-wrap">
+              <h1 id="view-title" class="view-title">全部入口</h1>
+              <span class="mobile-host-row">
+                <span id="connection-mobile-dot" class="conn-dot-mini" aria-hidden="true"></span>
+                <span id="mobile-host" class="mobile-host"></span>
+              </span>
+            </div>
+          </div>
+
+          <div class="header-actions">
+            <span id="connection-mobile" class="conn-pill" role="status" hidden>连接中断</span>
+
+            <button id="refresh" class="icon-btn" type="button" title="刷新入口" aria-label="刷新入口">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/><path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16"/><path d="M8 16H3v5"/></svg>
+            </button>
+
+            <button id="sort-toggle" class="icon-btn" type="button" title="切换排序方式" aria-label="按使用频率排序" aria-pressed="false">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m3 16 4 4 4-4"/><path d="M7 20V4"/><path d="M11 4h10"/><path d="M11 8h7"/><path d="M11 12h4"/></svg>
+            </button>
+
+            <button id="toggle-log" class="icon-btn desktop-only" type="button" title="显示或隐藏日志" aria-label="显示或隐藏日志" aria-pressed="false">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="18" height="18" x="3" y="3" rx="2"/><path d="M3 15h18"/></svg>
+              <span id="log-running-dot" class="btn-dot" hidden></span>
+            </button>
+
+            <button id="theme-toggle-mobile" class="icon-btn mobile-only" type="button" title="切换外观" aria-label="切换外观">
+              <span class="theme-icon" aria-hidden="true"></span>
+            </button>
+
+            <button id="logout-mobile" class="icon-btn mobile-only" type="button" title="退出连接" aria-label="退出连接">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" x2="9" y1="12" y2="12"/></svg>
+            </button>
+
+            <div id="search-wrap" class="search-box desktop-only">
+              <svg class="search-glyph" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
+              <label for="task-search" class="sr-only">搜索入口</label>
+              <input id="task-search" type="search" placeholder="搜索" autocomplete="off">
+            </div>
+          </div>
+        </header>
+
+        <div id="mobile-controls" class="mobile-controls">
+          <div id="mobile-search-wrap" class="search-box mobile-search-box" hidden>
+            <svg class="search-glyph" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
+            <label for="mobile-task-search" class="sr-only">搜索入口或分组</label>
+            <input id="mobile-task-search" type="search" placeholder="搜索入口或分组" autocomplete="off">
+          </div>
+          <nav id="mobile-groups" class="folder-chips" aria-label="文件夹筛选" hidden></nav>
+        </div>
+
+        <section id="tasks" class="library-scroll" aria-label="远程入口列表">
+          <p id="task-error" class="error-banner" role="alert" hidden></p>
+
+          <div id="empty" class="empty-state" hidden>
+            <div class="empty-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="m7 11 2-2-2-2"/><path d="M11 13h4"/><rect width="18" height="18" x="3" y="3" rx="2" ry="2"/></svg>
+            </div>
+            <h2 id="empty-title">暂无远程入口</h2>
+            <p id="empty-description">在桌面端编辑入口并开启「允许远程执行」，就会自动出现在这里。</p>
+            <button id="clear-search" class="btn-subtle" type="button" hidden>清除搜索</button>
+          </div>
+
+          <div id="task-sections" class="task-sections"></div>
+        </section>
+
+        <div id="log-backdrop" class="log-backdrop" hidden></div>
+
+        <section id="execution" class="log-drawer" aria-labelledby="execution-title">
+          <div class="sheet-handle-wrap" aria-hidden="true"><span class="sheet-handle"></span></div>
+          <div class="log-header">
+            <div class="log-header-top">
+              <div class="log-title-group">
+                <span class="log-title-icon" aria-hidden="true">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="4 17 10 11 4 5"/><line x1="12" x2="20" y1="19" y2="19"/></svg>
+                </span>
+                <h2 id="execution-title" class="log-heading-title" tabindex="-1">执行日志</h2>
+                <label for="run-switcher" class="sr-only">切换任务日志</label>
+                <select id="run-switcher" class="run-switcher" hidden></select>
+                <span id="run-status" class="status-pill" hidden></span>
+                <span id="run-details" class="run-details" hidden></span>
+              </div>
+
+              <div class="log-header-actions">
+                <button id="stop" class="btn-danger btn-compact" type="button" hidden>停止运行</button>
+                <button id="copy-log" class="icon-btn" type="button" title="复制日志" aria-label="复制日志" hidden>
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="14" height="14" x="8" y="8" rx="2" ry="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/></svg>
+                </button>
+                <button id="expand-log" class="icon-btn desktop-only" type="button" title="展开或还原日志高度" aria-label="展开或还原日志高度" aria-pressed="false">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="15 3 21 3 21 9"/><polyline points="9 21 3 21 3 15"/><line x1="21" x2="14" y1="3" y2="10"/><line x1="3" x2="10" y1="21" y2="14"/></svg>
+                </button>
+                <button id="close-log" class="icon-btn" type="button" title="收起日志" aria-label="收起日志">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <p id="log-error" class="error-banner log-error" role="alert" hidden></p>
+
+          <div class="log-body">
+            <div id="log-empty" class="log-empty">
+              <p>运行入口后，标准输出和错误信息会实时显示在这里。</p>
+            </div>
+            <pre id="log" class="log-output" tabindex="0" aria-label="任务输出" hidden></pre>
+            <button id="jump-end" class="btn-jump" type="button" hidden>↓ 最新输出</button>
+          </div>
+          <p id="copy-notice" class="sr-only" role="status"></p>
+        </section>
+
+        <div id="mobile-log-bar" class="mobile-log-bar" role="region" aria-label="执行日志快捷栏">
+          <button id="mobile-open-log" class="mobile-log-trigger" type="button">
+            <span id="mobile-bar-dot" class="bar-status-dot" data-status="idle" aria-hidden="true"></span>
+            <span class="mobile-bar-text">
+              <strong id="mobile-bar-title">执行日志</strong>
+              <span id="mobile-bar-sub">点击查看实时输出</span>
+            </span>
+          </button>
+          <div class="mobile-bar-actions">
+            <button id="mobile-bar-stop" class="btn-danger btn-compact" type="button" hidden>停止</button>
+            <button id="mobile-bar-expand" class="icon-btn" type="button" aria-label="打开日志面板">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m18 15-6-6-6 6"/></svg>
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
   </body>
 </html>

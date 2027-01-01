@@ -123,16 +123,20 @@ jobs:
           archive: false
           if-no-files-found: error
           retention-days: 30
-      - name: Create or update a draft release for the tag
+      - name: Create a draft release for an unpopulated tag
         if: github.ref_type == 'tag'
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
         shell: bash
         run: |
-          if gh release view "$GITHUB_REF_NAME" --json isDraft > "$RUNNER_TEMP/release.json" 2>/dev/null; then
-            jq -e '.isDraft == true' "$RUNNER_TEMP/release.json" >/dev/null || { echo "Refusing to overwrite a published release" >&2; exit 1; }
+          if gh release view "$GITHUB_REF_NAME" --json isDraft,assets > "$RUNNER_TEMP/release.json" 2>/dev/null; then
+            # Keep a locally built release and its checksums intact.
+            if ! jq -e '.isDraft and (.assets | length == 0)' "$RUNNER_TEMP/release.json" >/dev/null; then
+              echo "Release already published or populated, keeping its files."
+              exit 0
+            fi
           else
             gh release create "$GITHUB_REF_NAME" --verify-tag --draft --title "Script Launcher $GITHUB_REF_NAME" --generate-notes
           fi
-          gh release upload "$GITHUB_REF_NAME" release/* --clobber
+          gh release upload "$GITHUB_REF_NAME" release/*

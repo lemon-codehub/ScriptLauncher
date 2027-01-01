@@ -17,10 +17,16 @@ import (
 
 const maxExecutionOutput = 12 * 1024
 
-type runningExecution struct {
+type runningChild struct {
 	cmd  *exec.Cmd
 	done chan struct{}
-	emit func(ExecutionEvent)
+}
+
+type runningExecution struct {
+	cmd      *exec.Cmd
+	done     chan struct{}
+	emit     func(ExecutionEvent)
+	children map[*runningChild]struct{}
 
 	mu            sync.Mutex
 	stopRequested bool
@@ -36,6 +42,21 @@ func (execution *runningExecution) wasStopRequested() bool {
 	execution.mu.Lock()
 	defer execution.mu.Unlock()
 	return execution.stopRequested
+}
+
+func (execution *runningExecution) finishChild(child *runningChild) {
+	execution.mu.Lock()
+	if execution.children != nil {
+		delete(execution.children, child)
+	}
+	execution.mu.Unlock()
+	close(child.done)
+}
+
+func (s *LauncherService) isClosing() bool {
+	s.executionsMu.Lock()
+	defer s.executionsMu.Unlock()
+	return s.closing
 }
 
 func (s *LauncherService) prepareExecution(id int64) (Entry, *runningExecution, error) {
@@ -112,6 +133,27 @@ func (s *LauncherService) execute(entry Entry, running *runningExecution, emit f
 		Timestamp: result.StartedAt,
 	})
 
+	if entry.IsWorkflow() {
+		var output tailBuffer
+		running.mu.Lock()
+		running.emit = emit
+		running.mu.Unlock()
+		status, code, msg, errText := s.executeWorkflow(entry, running, emit, remote, &output)
+		result.Status = status
+		result.ExitCode = code
+		result.Message = msg
+		result.Error = errText
+		result.Output = strings.TrimSpace(output.String())
+		return
+	}
+
+	customEnv, err := ParseEnvVars(entry.EnvVars)
+	if err != nil {
+		result.Error = err.Error()
+		result.Message = "环境变量格式无效"
+		return
+	}
+
 	cmd, err := prepareCommand(entry)
 	if err != nil {
 		result.Error = err.Error()
@@ -120,7 +162,7 @@ func (s *LauncherService) execute(entry Entry, running *runningExecution, emit f
 	}
 
 	if entry.ShowTerminal {
-		if err := launchInTerminal(cmd); err != nil {
+		if err := launchInTerminal(cmd, customEnv); err != nil {
 			result.Error = err.Error()
 			result.Message = "打开终端失败"
 			return
@@ -212,23 +254,51 @@ func (s *LauncherService) startExecution(entry Entry, running *runningExecution,
 	}
 	if remote != nil {
 		current, err := s.getEntry(entry.ID)
-		if err != nil || !current.AllowRemote || !SupportsRemoteExecution(current.ScriptPath, current.ShowTerminal) ||
-			current.ScriptPath != entry.ScriptPath || current.WorkingDirectory != entry.WorkingDirectory || current.Arguments != entry.Arguments {
+		if err != nil || !current.AllowRemote || !s.EntrySupportsRemote(current) ||
+			current.EntryKind != entry.EntryKind || current.ScriptPath != entry.ScriptPath || current.InlineScript != entry.InlineScript ||
+			current.WorkingDirectory != entry.WorkingDirectory || current.Arguments != entry.Arguments ||
+			current.EnvVars != entry.EnvVars || current.WorkflowMode != entry.WorkflowMode ||
+			workflowStepsSignature(current.WorkflowSteps) != workflowStepsSignature(entry.WorkflowSteps) {
 			return errors.New("远程授权或脚本配置已更改，请重新选择任务")
 		}
 	}
 	if err := cmd.Start(); err != nil {
 		return err
 	}
+	running.mu.Lock()
 	running.cmd = cmd
 	running.emit = emit
+	running.mu.Unlock()
 	return nil
+}
+
+func (s *LauncherService) startWorkflowChild(running *runningExecution, cmd *exec.Cmd, emit func(ExecutionEvent), remote *remoteListener) (*runningChild, error) {
+	configureCommandForTermination(cmd)
+	s.executionsMu.Lock()
+	defer s.executionsMu.Unlock()
+	if s.closing || running.wasStopRequested() || (remote != nil && remote.closed.Load()) {
+		return nil, errExecutionCancelled
+	}
+	if err := cmd.Start(); err != nil {
+		return nil, err
+	}
+	child := &runningChild{cmd: cmd, done: make(chan struct{})}
+	running.mu.Lock()
+	if running.children == nil {
+		running.children = map[*runningChild]struct{}{}
+	}
+	running.children[child] = struct{}{}
+	running.emit = emit
+	running.mu.Unlock()
+	return child, nil
 }
 
 func (s *LauncherService) finishExecution(entryID int64, running *runningExecution) {
 	s.executionsMu.Lock()
 	if current := s.executions[entryID]; current == running {
 		delete(s.executions, entryID)
+		// Remote history keeps the execution identity, not the command, its environment or pipes.
+		running.cmd, running.emit = nil, nil
 		close(running.done)
 	}
 	s.executionsMu.Unlock()
@@ -251,22 +321,41 @@ func (s *LauncherService) stopExecution(entryID int64, expected *runningExecutio
 		return nil
 	}
 	running.requestStop()
+	running.mu.Lock()
 	cmd := running.cmd
 	emit := running.emit
+	children := make([]*runningChild, 0, len(running.children))
+	for child := range running.children {
+		children = append(children, child)
+	}
+	running.mu.Unlock()
 	s.executionsMu.Unlock()
 
-	if cmd == nil {
+	if cmd == nil && len(children) == 0 {
 		return nil
 	}
-	emit(ExecutionEvent{
-		EntryID: entryID, Kind: "output", Stream: "system", Status: "running",
-		Text: "正在终止进程…\n", Timestamp: nowString(),
-	})
-	if err := terminateCommand(cmd, running.done); err != nil {
+	if emit != nil {
+		emit(ExecutionEvent{
+			EntryID: entryID, Kind: "output", Stream: "system", Status: "running",
+			Text: "正在终止进程…\n", Timestamp: nowString(),
+		})
+	}
+	var errs []error
+	if cmd != nil {
+		if err := terminateCommand(cmd, running.done); err != nil {
+			errs = append(errs, err)
+		}
+	}
+	for _, child := range children {
+		if err := terminateCommand(child.cmd, child.done); err != nil {
+			errs = append(errs, err)
+		}
+	}
+	if len(errs) > 0 {
 		running.mu.Lock()
 		running.stopRequested = false
 		running.mu.Unlock()
-		return fmt.Errorf("终止进程失败: %w", err)
+		return fmt.Errorf("终止进程失败: %w", errors.Join(errs...))
 	}
 	return nil
 }
@@ -294,73 +383,88 @@ func prepareCommand(entry Entry) (*exec.Cmd, error) {
 	if err != nil {
 		return nil, fmt.Errorf("启动参数格式不正确: %w", err)
 	}
-
-	scriptPath := expandHome(entry.ScriptPath)
-	info, statErr := os.Stat(scriptPath)
-	pathExists := statErr == nil
-	if pathExists && info.IsDir() && strings.ToLower(filepath.Ext(scriptPath)) != ".app" {
-		return nil, errors.New("脚本路径不能是普通目录")
-	}
-	if statErr != nil && !errors.Is(statErr, os.ErrNotExist) {
-		return nil, fmt.Errorf("读取脚本失败: %w", statErr)
+	customEnv, err := ParseEnvVars(entry.EnvVars)
+	if err != nil {
+		return nil, err
 	}
 
 	var cmd *exec.Cmd
-	extension := strings.ToLower(filepath.Ext(scriptPath))
-	if pathExists && runtime.GOOS != "windows" && isScriptExtension(extension) {
-		shebangCommand, found, err := commandFromShebang(scriptPath, args)
+	var scriptPath string
+	var pathExists bool
+	var extension string
+
+	if entry.InlineScript {
+		cmd, err = prepareInlineCommand(entry.ScriptPath, args)
 		if err != nil {
 			return nil, err
 		}
-		if found {
-			cmd = shebangCommand
+	} else {
+		scriptPath = expandHome(entry.ScriptPath)
+		info, statErr := os.Stat(scriptPath)
+		pathExists = statErr == nil
+		if pathExists && info.IsDir() && strings.ToLower(filepath.Ext(scriptPath)) != ".app" {
+			return nil, errors.New("脚本路径不能是普通目录")
 		}
-	}
+		if statErr != nil && !errors.Is(statErr, os.ErrNotExist) {
+			return nil, fmt.Errorf("读取脚本失败: %w", statErr)
+		}
 
-	if cmd == nil {
-		switch extension {
-		case ".sh", ".bash":
-			cmd = exec.Command("sh", append([]string{scriptPath}, args...)...)
-		case ".zsh":
-			cmd = exec.Command("zsh", append([]string{scriptPath}, args...)...)
-		case ".py":
-			interpreter := "python3"
-			if runtime.GOOS == "windows" {
-				interpreter = "python"
+		extension = strings.ToLower(filepath.Ext(scriptPath))
+		if pathExists && runtime.GOOS != "windows" && isScriptExtension(extension) {
+			shebangCommand, found, err := commandFromShebang(scriptPath, args)
+			if err != nil {
+				return nil, err
 			}
-			cmd = exec.Command(interpreter, append([]string{scriptPath}, args...)...)
-		case ".js", ".mjs", ".cjs":
-			cmd = exec.Command("node", append([]string{scriptPath}, args...)...)
-		case ".ps1":
-			interpreter := "pwsh"
-			if _, err := exec.LookPath(interpreter); err != nil && runtime.GOOS == "windows" {
-				interpreter = "powershell"
+			if found {
+				cmd = shebangCommand
 			}
-			cmd = exec.Command(interpreter, append([]string{"-File", scriptPath}, args...)...)
-		case ".bat", ".cmd":
-			if runtime.GOOS != "windows" {
-				return nil, errors.New("Batch 脚本仅支持在 Windows 上运行")
-			}
-			cmd = exec.Command("cmd", append([]string{"/C", scriptPath}, args...)...)
-		case ".app":
-			if runtime.GOOS != "darwin" {
-				return nil, errors.New("macOS App 仅支持在 macOS 上运行")
-			}
-			openArgs := []string{"-a", scriptPath}
-			if len(args) > 0 {
-				openArgs = append(openArgs, "--args")
-				openArgs = append(openArgs, args...)
-			}
-			cmd = exec.Command("open", openArgs...)
-		default:
-			if !pathExists {
-				resolved, err := exec.LookPath(scriptPath)
-				if err != nil {
-					return nil, fmt.Errorf("找不到脚本、程序或命令: %s", entry.ScriptPath)
+		}
+
+		if cmd == nil {
+			switch extension {
+			case ".sh", ".bash":
+				cmd = exec.Command("sh", append([]string{scriptPath}, args...)...)
+			case ".zsh":
+				cmd = exec.Command("zsh", append([]string{scriptPath}, args...)...)
+			case ".py":
+				interpreter := "python3"
+				if runtime.GOOS == "windows" {
+					interpreter = "python"
 				}
-				scriptPath = resolved
+				cmd = exec.Command(interpreter, append([]string{scriptPath}, args...)...)
+			case ".js", ".mjs", ".cjs":
+				cmd = exec.Command("node", append([]string{scriptPath}, args...)...)
+			case ".ps1":
+				interpreter := "pwsh"
+				if _, err := exec.LookPath(interpreter); err != nil && runtime.GOOS == "windows" {
+					interpreter = "powershell"
+				}
+				cmd = exec.Command(interpreter, append([]string{"-File", scriptPath}, args...)...)
+			case ".bat", ".cmd":
+				if runtime.GOOS != "windows" {
+					return nil, errors.New("Batch 脚本仅支持在 Windows 上运行")
+				}
+				cmd = exec.Command("cmd", append([]string{"/C", scriptPath}, args...)...)
+			case ".app":
+				if runtime.GOOS != "darwin" {
+					return nil, errors.New("macOS App 仅支持在 macOS 上运行")
+				}
+				openArgs := []string{"-a", scriptPath}
+				if len(args) > 0 {
+					openArgs = append(openArgs, "--args")
+					openArgs = append(openArgs, args...)
+				}
+				cmd = exec.Command("open", openArgs...)
+			default:
+				if !pathExists {
+					resolved, err := exec.LookPath(scriptPath)
+					if err != nil {
+						return nil, fmt.Errorf("找不到脚本、程序或命令: %s", entry.ScriptPath)
+					}
+					scriptPath = resolved
+				}
+				cmd = exec.Command(scriptPath, args...)
 			}
-			cmd = exec.Command(scriptPath, args...)
 		}
 	}
 
@@ -378,7 +482,75 @@ func prepareCommand(entry Entry) (*exec.Cmd, error) {
 		cmd.Dir = filepath.Dir(scriptPath)
 	}
 	applyUserShellEnvironment(cmd)
+	applyCustomEnvironment(cmd, customEnv)
 	return cmd, nil
+}
+
+func prepareInlineCommand(raw string, args []string) (*exec.Cmd, error) {
+	snippet := strings.TrimSpace(strings.ReplaceAll(raw, "\r\n", "\n"))
+	if snippet == "" {
+		return nil, errors.New("内联脚本内容不能为空")
+	}
+	if runtime.GOOS == "windows" {
+		interpreter := "pwsh"
+		if _, err := exec.LookPath(interpreter); err != nil {
+			interpreter = "powershell"
+		}
+		if len(args) == 0 {
+			return exec.Command(interpreter, "-NoProfile", "-Command", snippet), nil
+		}
+		quoted := make([]string, len(args))
+		for i, arg := range args {
+			quoted[i] = "'" + strings.ReplaceAll(arg, "'", "''") + "'"
+		}
+		wrapped := "& {\n" + snippet + "\n} " + strings.Join(quoted, " ")
+		return exec.Command(interpreter, "-NoProfile", "-Command", wrapped), nil
+	}
+
+	if strings.HasPrefix(snippet, "#!") {
+		firstLine, body, _ := strings.Cut(snippet, "\n")
+		parts, err := shlex.Split(strings.TrimSpace(strings.TrimPrefix(firstLine, "#!")))
+		if err != nil {
+			return nil, fmt.Errorf("脚本 shebang 格式不正确: %w", err)
+		}
+		if len(parts) == 0 {
+			return nil, errors.New("脚本 shebang 未指定解释器")
+		}
+		tool := filepath.Base(parts[0])
+		if tool == "env" && len(parts) >= 2 {
+			tool = filepath.Base(parts[1])
+		}
+		switch tool {
+		case "sh", "bash", "zsh", "dash", "fish":
+			cmdArgs := append([]string{}, parts[1:]...)
+			cmdArgs = append(cmdArgs, "-c", snippet)
+			if len(args) > 0 {
+				cmdArgs = append(cmdArgs, "scriptlauncher")
+				cmdArgs = append(cmdArgs, args...)
+			}
+			return exec.Command(parts[0], cmdArgs...), nil
+		case "python", "python3":
+			cmdArgs := append([]string{}, parts[1:]...)
+			cmdArgs = append(cmdArgs, "-c", body)
+			cmdArgs = append(cmdArgs, args...)
+			return exec.Command(parts[0], cmdArgs...), nil
+		case "node":
+			cmdArgs := append([]string{}, parts[1:]...)
+			cmdArgs = append(cmdArgs, "-e", body)
+			if len(args) > 0 {
+				cmdArgs = append(cmdArgs, "--")
+				cmdArgs = append(cmdArgs, args...)
+			}
+			return exec.Command(parts[0], cmdArgs...), nil
+		}
+	}
+
+	cmdArgs := []string{"-c", snippet}
+	if len(args) > 0 {
+		cmdArgs = append(cmdArgs, "scriptlauncher")
+		cmdArgs = append(cmdArgs, args...)
+	}
+	return exec.Command("/bin/sh", cmdArgs...), nil
 }
 
 func isScriptExtension(extension string) bool {

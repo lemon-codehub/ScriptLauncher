@@ -71,9 +71,14 @@ CREATE TABLE IF NOT EXISTS entries (
 	name TEXT NOT NULL,
 	icon TEXT NOT NULL DEFAULT 'Terminal',
 	color TEXT NOT NULL DEFAULT '',
+	entry_kind TEXT NOT NULL DEFAULT 'command',
 	script_path TEXT NOT NULL,
+	inline_script INTEGER NOT NULL DEFAULT 0,
 	working_directory TEXT NOT NULL DEFAULT '',
 	arguments TEXT NOT NULL DEFAULT '',
+	env_vars TEXT NOT NULL DEFAULT '',
+	workflow_mode TEXT NOT NULL DEFAULT 'sequential',
+	shortcut TEXT NOT NULL DEFAULT '',
 	show_terminal INTEGER NOT NULL DEFAULT 0,
 	allow_remote INTEGER NOT NULL DEFAULT 0,
 	sort_order INTEGER NOT NULL DEFAULT 0,
@@ -96,6 +101,18 @@ CREATE TABLE IF NOT EXISTS remote_access_codes (
 	network TEXT PRIMARY KEY,
 	access_code TEXT NOT NULL
 );
+
+CREATE TABLE IF NOT EXISTS workflow_steps (
+	workflow_id INTEGER NOT NULL,
+	step_order INTEGER NOT NULL,
+	step_entry_id INTEGER NOT NULL,
+	continue_on_error INTEGER NOT NULL DEFAULT 0,
+	PRIMARY KEY (workflow_id, step_order),
+	FOREIGN KEY (workflow_id) REFERENCES entries(id) ON DELETE CASCADE,
+	FOREIGN KEY (step_entry_id) REFERENCES entries(id) ON DELETE CASCADE
+);
+
+CREATE INDEX IF NOT EXISTS idx_workflow_steps_entry ON workflow_steps(step_entry_id);
 `
 	if _, err := db.Exec(schema); err != nil {
 		return fmt.Errorf("创建数据库表失败: %w", err)
@@ -113,6 +130,21 @@ CREATE TABLE IF NOT EXISTS remote_access_codes (
 		return err
 	}
 	if err := ensureColumn(db, "entries", "allow_remote", "INTEGER NOT NULL DEFAULT 0"); err != nil {
+		return err
+	}
+	if err := ensureColumn(db, "entries", "inline_script", "INTEGER NOT NULL DEFAULT 0"); err != nil {
+		return err
+	}
+	if err := ensureColumn(db, "entries", "env_vars", "TEXT NOT NULL DEFAULT ''"); err != nil {
+		return err
+	}
+	if err := ensureColumn(db, "entries", "entry_kind", "TEXT NOT NULL DEFAULT 'command'"); err != nil {
+		return err
+	}
+	if err := ensureColumn(db, "entries", "workflow_mode", "TEXT NOT NULL DEFAULT 'sequential'"); err != nil {
+		return err
+	}
+	if err := ensureColumn(db, "entries", "shortcut", "TEXT NOT NULL DEFAULT ''"); err != nil {
 		return err
 	}
 	if _, err := db.Exec("CREATE INDEX IF NOT EXISTS idx_entries_click_count ON entries(click_count DESC, last_clicked_at DESC, id)"); err != nil {

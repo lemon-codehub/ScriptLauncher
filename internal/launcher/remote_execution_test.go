@@ -284,3 +284,114 @@ func TestRemoteConsoleDefaultFixedAccessCodesPersist(t *testing.T) {
 		}
 	}
 }
+
+func TestRemoteConsoleTaskMetadataAndCustomIcons(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("test fixture uses a POSIX shell")
+	}
+	service := newTestService(t)
+	// Minimal 1x1 transparent PNG
+	pngDataURL := "custom:data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII="
+
+	publicGroup, err := service.CreateGroup(GroupInput{Name: "开发", Icon: pngDataURL})
+	if err != nil {
+		t.Fatal(err)
+	}
+	privateGroup, err := service.CreateGroup(GroupInput{Name: "私有", Icon: pngDataURL})
+	if err != nil {
+		t.Fatal(err)
+	}
+	path := filepath.Join(t.TempDir(), "ok.sh")
+	if err := os.WriteFile(path, []byte("#!/bin/sh\necho ok\n"), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	lucideEntry, err := service.CreateEntry(EntryInput{
+		GroupID: publicGroup.ID, Name: "构建项目", Icon: "Rocket", Color: "紫色",
+		ScriptPath: path, AllowRemote: true,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	emojiEntry, err := service.CreateEntry(EntryInput{
+		GroupID: publicGroup.ID, Name: "部署", Icon: "emoji:🚀", Color: "绿色",
+		ScriptPath: path, AllowRemote: true,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	imgEntry, err := service.CreateEntry(EntryInput{
+		GroupID: publicGroup.ID, Name: "自定义", Icon: pngDataURL,
+		ScriptPath: path, AllowRemote: true,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	privateEntry, err := service.CreateEntry(EntryInput{
+		GroupID: privateGroup.ID, Name: "仅本地", Icon: pngDataURL,
+		ScriptPath: path, AllowRemote: false,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	listener := &remoteListener{
+		host:     "100.101.102.103:8787",
+		subnet:   tailscaleIPv4,
+		endpoint: RemoteEndpoint{URL: "http://100.101.102.103:8787", AccessCode: "meta-code"},
+	}
+	handler := service.remoteHandler(listener)
+	do := func(path string) *httptest.ResponseRecorder {
+		t.Helper()
+		r := httptest.NewRequest("GET", listener.endpoint.URL+path, nil)
+		r.RemoteAddr = "100.101.102.104:12345"
+		r.Header.Set("Authorization", "Bearer meta-code")
+		w := httptest.NewRecorder()
+		handler.ServeHTTP(w, r)
+		return w
+	}
+
+	resp := do("/api/tasks")
+	if resp.Code != http.StatusOK {
+		t.Fatalf("tasks status = %d: %s", resp.Code, resp.Body)
+	}
+	var got []remoteTask
+	if err := json.Unmarshal(resp.Body.Bytes(), &got); err != nil {
+		t.Fatal(err)
+	}
+	if len(got) != 3 {
+		t.Fatalf("got %d tasks, want 3", len(got))
+	}
+	byID := map[int64]remoteTask{}
+	for _, task := range got {
+		byID[task.ID] = task
+	}
+	if byID[lucideEntry.ID].Color != "purple" || byID[lucideEntry.ID].Icon.Kind != "lucide" || !strings.Contains(byID[lucideEntry.ID].Icon.Value, "<path") {
+		t.Fatalf("unexpected lucide task: %#v", byID[lucideEntry.ID])
+	}
+	if byID[emojiEntry.ID].Color != "green" || byID[emojiEntry.ID].Icon.Kind != "emoji" || byID[emojiEntry.ID].Icon.Value != "🚀" {
+		t.Fatalf("unexpected emoji task: %#v", byID[emojiEntry.ID])
+	}
+	if byID[imgEntry.ID].Color != remoteColorKey("", imgEntry.ID) || byID[imgEntry.ID].Icon.Kind != "image" || byID[imgEntry.ID].Icon.Hash == "" {
+		t.Fatalf("unexpected image task: %#v", byID[imgEntry.ID])
+	}
+	if byID[imgEntry.ID].GroupIcon.Kind != "image" || byID[imgEntry.ID].GroupIcon.Hash == "" {
+		t.Fatalf("unexpected group icon: %#v", byID[imgEntry.ID].GroupIcon)
+	}
+
+	// Custom icon endpoints enforce remote authorization
+	if iconResp := do("/api/tasks/" + strconv.FormatInt(imgEntry.ID, 10) + "/icon"); iconResp.Code != http.StatusOK || iconResp.Header().Get("Content-Type") != "image/png" {
+		t.Fatalf("expected allowed task icon png, got %d %q", iconResp.Code, iconResp.Header().Get("Content-Type"))
+	}
+	if iconResp := do("/api/tasks/" + strconv.FormatInt(privateEntry.ID, 10) + "/icon"); iconResp.Code != http.StatusNotFound {
+		t.Fatalf("private task icon should be 404, got %d", iconResp.Code)
+	}
+	if iconResp := do("/api/tasks/" + strconv.FormatInt(lucideEntry.ID, 10) + "/icon"); iconResp.Code != http.StatusNotFound {
+		t.Fatalf("non-image task icon should be 404, got %d", iconResp.Code)
+	}
+	if iconResp := do("/api/groups/" + strconv.FormatInt(publicGroup.ID, 10) + "/icon"); iconResp.Code != http.StatusOK || iconResp.Header().Get("Content-Type") != "image/png" {
+		t.Fatalf("expected allowed group icon png, got %d %q", iconResp.Code, iconResp.Header().Get("Content-Type"))
+	}
+	if iconResp := do("/api/groups/" + strconv.FormatInt(privateGroup.ID, 10) + "/icon"); iconResp.Code != http.StatusNotFound {
+		t.Fatalf("private group icon should be 404, got %d", iconResp.Code)
+	}
+}

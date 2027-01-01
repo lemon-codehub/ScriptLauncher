@@ -7,12 +7,14 @@ import (
 	"strings"
 )
 
-func launchInTerminal(command *exec.Cmd) error {
+func launchInTerminal(command *exec.Cmd, _ []EnvVar) error {
 	line := windowsCommandLine(command.Args)
 	if command.Dir != "" {
 		line = `cd /d "` + strings.ReplaceAll(command.Dir, `"`, `""`) + `" && ` + line
 	}
-	return exec.Command("cmd", "/C", "start", "", "cmd", "/K", line).Run()
+	launcher := exec.Command("cmd", "/C", "start", "", "cmd", "/K", line)
+	launcher.Env = command.Env
+	return launcher.Run()
 }
 
 func windowsCommandLine(args []string) string {
