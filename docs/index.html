@@ -1,0 +1,316 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Script Launcher · macOS 与 Windows 脚本启动器</title>
+    <meta
+      name="description"
+      content="把脚本和终端命令保存为卡片，按快捷键运行串行或并行工作流，随时在电脑和手机上查看执行日志。免费开源，无需注册。"
+    />
+    <meta name="theme-color" content="#f6f9ff" />
+    <link rel="canonical" href="https://lemon-codehub.github.io/ScriptLauncher/" />
+    <link rel="icon" href="images/logo.png" />
+    <link rel="apple-touch-icon" href="images/logo.png" />
+    <meta property="og:title" content="Script Launcher · 常用脚本，一键运行" />
+    <meta property="og:type" content="website" />
+    <meta
+      property="og:image"
+      content="https://lemon-codehub.github.io/ScriptLauncher/images/mygo-desktop.png"
+    />
+    <meta property="og:url" content="https://lemon-codehub.github.io/ScriptLauncher/" />
+    <meta property="og:description" content="把脚本整理成卡片，在桌面组合工作流，用手机查看运行进度。" />
+    <link rel="stylesheet" href="site.css" />
+    <script src="site.js" defer></script>
+  </head>
+  <body>
+    <!-- Lucide icons, ISC license. See THIRD_PARTY_NOTICES.md in the repository. -->
+    <svg
+      xmlns="http://www.w3.org/2000/svg"
+      aria-hidden="true"
+      width="0"
+      height="0"
+      style="position: absolute"
+    >
+      <defs>
+        <symbol viewBox="0 0 24 24" id="i-ArrowDownToLine">
+          <path d="M12 17V3" />
+          <path d="m6 11 6 6 6-6" />
+          <path d="M19 21H5" />
+        </symbol>
+        <symbol viewBox="0 0 24 24" id="i-ArrowUpRight">
+          <path d="M7 7h10v10" />
+          <path d="M7 17 17 7" />
+        </symbol>
+        <symbol viewBox="0 0 24 24" id="i-Braces">
+          <path d="M8 3H7a2 2 0 0 0-2 2v5a2 2 0 0 1-2 2 2 2 0 0 1 2 2v5c0 1.1.9 2 2 2h1" />
+          <path d="M16 21h1a2 2 0 0 0 2-2v-5c0-1.1.9-2 2-2a2 2 0 0 1-2-2V5a2 2 0 0 0-2-2h-1" />
+        </symbol>
+        <symbol viewBox="0 0 24 24" id="i-ChevronRight"><path d="m9 18 6-6-6-6" /></symbol>
+        <symbol viewBox="0 0 24 24" id="i-Command">
+          <path d="M15 6v12a3 3 0 1 0 3-3H6a3 3 0 1 0 3 3V6a3 3 0 1 0-3 3h12a3 3 0 1 0-3-3" />
+        </symbol>
+        <symbol viewBox="0 0 24 24" id="i-Download">
+          <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+          <polyline points="7 10 12 15 17 10" />
+          <line x1="12" x2="12" y1="15" y2="3" />
+        </symbol>
+        <symbol viewBox="0 0 24 24" id="i-Github">
+          <path
+            d="M15 22v-4a4.8 4.8 0 0 0-1-3.5c3 0 6-2 6-5.5.08-1.25-.27-2.48-1-3.5.28-1.15.28-2.35 0-3.5 0 0-1 0-3 1.5-2.64-.5-5.36-.5-8 0C6 2 5 2 5 2c-.3 1.15-.3 2.35 0 3.5A5.403 5.403 0 0 0 4 9c0 3.5 3 5.5 6 5.5-.39.49-.68 1.05-.85 1.65-.17.6-.22 1.23-.15 1.85v4"
+          />
+          <path d="M9 18c-4.51 2-5-2-7-2" />
+        </symbol>
+        <symbol viewBox="0 0 24 24" id="i-Laptop">
+          <path
+            d="M20 16V7a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v9m16 0H4m16 0 1.28 2.55a1 1 0 0 1-.9 1.45H3.62a1 1 0 0 1-.9-1.45L4 16"
+          />
+        </symbol>
+        <symbol viewBox="0 0 24 24" id="i-Layers">
+          <path
+            d="M12.83 2.18a2 2 0 0 0-1.66 0L2.6 6.08a1 1 0 0 0 0 1.83l8.58 3.91a2 2 0 0 0 1.66 0l8.58-3.9a1 1 0 0 0 0-1.83z"
+          />
+          <path d="M2 12a1 1 0 0 0 .58.91l8.6 3.91a2 2 0 0 0 1.65 0l8.58-3.9A1 1 0 0 0 22 12" />
+          <path d="M2 17a1 1 0 0 0 .58.91l8.6 3.91a2 2 0 0 0 1.65 0l8.58-3.9A1 1 0 0 0 22 17" />
+        </symbol>
+        <symbol viewBox="0 0 24 24" id="i-LockKeyhole">
+          <circle cx="12" cy="16" r="1" />
+          <rect x="3" y="10" width="18" height="12" rx="2" />
+          <path d="M7 10V7a5 5 0 0 1 10 0v3" />
+        </symbol>
+        <symbol viewBox="0 0 24 24" id="i-Monitor">
+          <rect width="20" height="14" x="2" y="3" rx="2" />
+          <line x1="8" x2="16" y1="21" y2="21" />
+          <line x1="12" x2="12" y1="17" y2="21" />
+        </symbol>
+        <symbol viewBox="0 0 24 24" id="i-PanelsTopLeft">
+          <rect width="18" height="18" x="3" y="3" rx="2" />
+          <path d="M3 9h18" />
+          <path d="M9 21V9" />
+        </symbol>
+        <symbol viewBox="0 0 24 24" id="i-Smartphone">
+          <rect width="14" height="20" x="5" y="2" rx="2" ry="2" />
+          <path d="M12 18h.01" />
+        </symbol>
+        <symbol viewBox="0 0 24 24" id="i-Star">
+          <path
+            d="M11.525 2.295a.53.53 0 0 1 .95 0l2.31 4.679a2.123 2.123 0 0 0 1.595 1.16l5.166.756a.53.53 0 0 1 .294.904l-3.736 3.638a2.123 2.123 0 0 0-.611 1.878l.882 5.14a.53.53 0 0 1-.771.56l-4.618-2.428a2.122 2.122 0 0 0-1.973 0L6.396 21.01a.53.53 0 0 1-.77-.56l.881-5.139a2.122 2.122 0 0 0-.611-1.879L2.16 9.795a.53.53 0 0 1 .294-.906l5.165-.755a2.122 2.122 0 0 0 1.597-1.16z"
+          />
+        </symbol>
+        <symbol viewBox="0 0 24 24" id="i-Terminal">
+          <polyline points="4 17 10 11 4 5" />
+          <line x1="12" x2="20" y1="19" y2="19" />
+        </symbol>
+        <symbol viewBox="0 0 24 24" id="i-Workflow">
+          <rect width="8" height="8" x="3" y="3" rx="2" />
+          <path d="M7 11v4a2 2 0 0 0 2 2h4" />
+          <rect width="8" height="8" x="13" y="13" rx="2" />
+        </symbol>
+      </defs>
+    </svg>
+    <header>
+      <nav class="wrap">
+        <a class="brand" href="./"
+          ><img src="images/logo.png" alt="" width="43" height="43" />Script Launcher</a
+        >
+        <div class="navlinks">
+          <a href="#features">功能</a><a href="#remote">远程控制</a><a href="#download">下载</a
+          ><a href="https://github.com/lemon-codehub/ScriptLauncher#快速上手"
+            >使用指南 <svg aria-hidden="true" class="icon"><use href="#i-ArrowUpRight" /></svg
+          ></a>
+        </div>
+        <a
+          class="btn star"
+          href="https://github.com/lemon-codehub/ScriptLauncher"
+          aria-label="前往 GitHub 为 Script Launcher 点亮 Star"
+          ><svg aria-hidden="true" class="icon"><use href="#i-Star" /></svg> GitHub Star</a
+        >
+      </nav>
+    </header>
+    <main>
+      <section class="hero">
+        <div class="wrap">
+          <a class="version" href="https://github.com/lemon-codehub/ScriptLauncher/releases/tag/v0.0.4"
+            ><b>v0.0.4</b> 新增组合工作流与远程控制
+            <svg aria-hidden="true" class="icon"><use href="#i-ChevronRight" /></svg
+          ></a>
+          <h1>常用脚本，<span>一键运行。</span></h1>
+          <p>
+            把终端命令整理成卡片。按下快捷键，同时启动前后端，<br
+              class="wide"
+            />或让测试、构建和部署按顺序完成。
+          </p>
+          <div class="actions">
+            <a class="btn blue" href="#download"
+              ><svg aria-hidden="true" class="icon"><use href="#i-Download" /></svg> 免费下载</a
+            ><a class="btn" href="https://github.com/lemon-codehub/ScriptLauncher"
+              ><svg aria-hidden="true" class="icon"><use href="#i-Github" /></svg> 查看源码</a
+            >
+          </div>
+          <small>macOS 13+ &nbsp; · &nbsp; Windows 10 / 11 &nbsp; · &nbsp; MIT 开源协议</small>
+          <figure>
+            <a href="images/mygo-desktop.png" class="screen" aria-label="打开桌面应用原图"
+              ><img
+                src="images/mygo-desktop.png"
+                alt="脚本卡片、工作流和实时执行日志"
+                width="2280"
+                height="1280"
+                fetchpriority="high"
+            /></a>
+            <figcaption>脚本在你的电脑上执行，配置保存在本机，无需注册。</figcaption>
+          </figure>
+        </div>
+      </section>
+      <section class="wrap section" id="features">
+        <div class="eyebrow">
+          <svg aria-hidden="true" class="icon"><use href="#i-Workflow" /></svg> 桌面工作流
+        </div>
+        <h2>从一条命令，到整个项目。</h2>
+        <div class="explore">
+          <div class="choices">
+            <button aria-pressed="true" data-image="mygo-editor" aria-controls="preview">
+              <strong
+                ><svg aria-hidden="true" class="icon"><use href="#i-Layers" /></svg> 组合工作流</strong
+              ><span>测试通过后再构建，失败时自动停下。也可以并行启动多个服务，一次停止全部步骤。</span>
+            </button>
+            <button aria-pressed="false" data-image="mygo-dark" aria-controls="preview">
+              <strong
+                ><svg aria-hidden="true" class="icon"><use href="#i-Terminal" /></svg> 多任务日志</strong
+              ><span>运行中的服务各有一个日志标签。切换任务、选中复制错误信息，或在列表里查看退出状态。</span>
+            </button>
+            <button aria-pressed="false" data-image="mygo-desktop" aria-controls="preview">
+              <strong
+                ><svg aria-hidden="true" class="icon"><use href="#i-Command" /></svg> 快捷键与卡片</strong
+              ><span
+                >拖入脚本创建入口，选个图标和颜色。为常用入口录制全局快捷键，在编辑器里也能直接运行。</span
+              >
+            </button>
+          </div>
+          <div class="preview" id="preview">
+            <a href="images/mygo-editor.png"
+              ><img src="images/mygo-editor.png" alt="组合工作流" loading="lazy"
+            /></a>
+          </div>
+        </div>
+      </section>
+      <section id="remote" class="wrap remote">
+        <div class="phone">
+          <img
+            src="images/remote.png"
+            width="824"
+            height="1760"
+            alt="手机浏览器中的远程脚本卡片"
+            loading="lazy"
+          />
+        </div>
+        <div>
+          <div class="eyebrow">
+            <svg aria-hidden="true" class="icon"><use href="#i-Smartphone" /></svg> 远程控制台
+          </div>
+          <h2>任务还在跑？<br />用手机看进度。</h2>
+          <p>让书房里的电脑批量处理图片。坐在沙发上也能查看日志、停止任务，或启动下一批。</p>
+          <ol>
+            <li>在电脑上勾选允许远程执行的入口。</li>
+            <li>在设置中选择局域网或 Tailscale，开启控制台。</li>
+            <li>用手机扫码连接，无需安装额外应用。</li>
+          </ol>
+          <small
+            ><svg aria-hidden="true" class="icon"><use href="#i-LockKeyhole" /></svg>
+            远程访问默认关闭。请仅在可信网络中使用，妥善保管访问码。</small
+          >
+        </div>
+      </section>
+      <section class="wrap plus">
+        <article>
+          <i
+            ><svg aria-hidden="true" class="icon"><use href="#i-Terminal" /></svg
+          ></i>
+          <h3>内联脚本与变量</h3>
+          <p>直接保存多行命令。给每个入口指定工作目录、启动参数和环境变量。</p>
+        </article>
+        <article>
+          <i
+            ><svg aria-hidden="true" class="icon"><use href="#i-PanelsTopLeft" /></svg
+          ></i>
+          <h3>菜单栏与托盘</h3>
+          <p>开启后台驻留后，关掉窗口也能从菜单启动常用脚本，或停止运行中的服务。</p>
+        </article>
+        <article>
+          <i
+            ><svg aria-hidden="true" class="icon"><use href="#i-Braces" /></svg
+          ></i>
+          <h3>给脚本和 AI 的 CLI</h3>
+          <p>
+            用内置命令行查询、创建或运行入口，读取 JSON 结果或实时输出。<a
+              href="https://github.com/lemon-codehub/ScriptLauncher/tree/main/skills/script-launcher-add"
+              >查看 Skill <svg aria-hidden="true" class="icon"><use href="#i-ArrowUpRight" /></svg
+            ></a>
+          </p>
+        </article>
+      </section>
+      <section id="download">
+        <div class="wrap">
+          <div class="eyebrow">
+            <svg aria-hidden="true" class="icon"><use href="#i-Download" /></svg> Script Launcher v0.0.4
+          </div>
+          <h2>选一个适合你的版本。</h2>
+          <p>下载安装包后，Mac 用户将应用拖入「应用程序」，Windows 用户可选择安装版或便携版。</p>
+          <div class="downloads">
+            <a
+              href="https://github.com/lemon-codehub/ScriptLauncher/releases/download/v0.0.4/ScriptLauncher-0.0.4-macos-arm64.dmg"
+              ><svg aria-hidden="true" class="icon"><use href="#i-Laptop" /></svg>
+              <strong>Mac · Apple 芯片</strong><span>M 系列 · arm64</span
+              ><b
+                >下载 DMG <svg aria-hidden="true" class="icon"><use href="#i-ArrowDownToLine" /></svg></b
+            ></a>
+            <a
+              href="https://github.com/lemon-codehub/ScriptLauncher/releases/download/v0.0.4/ScriptLauncher-0.0.4-macos-amd64.dmg"
+              ><svg aria-hidden="true" class="icon"><use href="#i-Laptop" /></svg> <strong>Mac · Intel</strong
+              ><span>Intel 处理器 · x86_64</span
+              ><b
+                >下载 DMG <svg aria-hidden="true" class="icon"><use href="#i-ArrowDownToLine" /></svg></b
+            ></a>
+            <a
+              href="https://github.com/lemon-codehub/ScriptLauncher/releases/download/v0.0.4/ScriptLauncher-0.0.4-windows-amd64-setup.exe"
+              ><svg aria-hidden="true" class="icon"><use href="#i-Monitor" /></svg>
+              <strong>Windows 安装版</strong><span>Windows 10 / 11 · x64</span
+              ><b
+                >下载 EXE <svg aria-hidden="true" class="icon"><use href="#i-ArrowDownToLine" /></svg></b
+            ></a>
+            <a
+              href="https://github.com/lemon-codehub/ScriptLauncher/releases/download/v0.0.4/ScriptLauncher-0.0.4-windows-amd64.exe"
+              ><svg aria-hidden="true" class="icon"><use href="#i-Monitor" /></svg>
+              <strong>Windows 便携版</strong><span>无需安装 · x64</span
+              ><b
+                >下载 EXE <svg aria-hidden="true" class="icon"><use href="#i-ArrowDownToLine" /></svg></b
+            ></a>
+          </div>
+          <small
+            >文件托管在
+            <a href="https://github.com/lemon-codehub/ScriptLauncher/releases/latest"
+              >GitHub Releases <svg aria-hidden="true" class="icon"><use href="#i-ArrowUpRight" /></svg
+            ></a>
+            ·
+            <a href="https://github.com/lemon-codehub/ScriptLauncher/releases/download/v0.0.4/SHA256SUMS.txt"
+              >SHA-256 校验值</a
+            ><br />macOS 版采用本地签名，未经 Apple 公证。Windows 版未签名，系统可能提示确认。</small
+          >
+        </div>
+      </section>
+      <section class="wrap support">
+        <h2>喜欢 Script Launcher？</h2>
+        <p>去 GitHub 点亮一颗 Star，让更多人发现它。</p>
+        <a href="https://github.com/lemon-codehub/ScriptLauncher" class="btn black"
+          ><svg aria-hidden="true" class="icon"><use href="#i-Star" /></svg> 在 GitHub 上点 Star
+          <svg aria-hidden="true" class="icon"><use href="#i-ArrowUpRight" /></svg
+        ></a>
+      </section>
+    </main>
+    <footer class="wrap">
+      <a class="brand" href="./"><img src="images/logo.png" alt="" width="34" height="34" />Script Launcher</a
+      ><a href="https://github.com/lemon-codehub/ScriptLauncher/releases">版本记录</a
+      ><a href="https://github.com/lemon-codehub/ScriptLauncher/issues">问题反馈</a
+      ><a href="https://github.com/lemon-codehub/ScriptLauncher/blob/main/LICENSE">MIT License</a>
+    </footer>
+  </body>
+</html>
