@@ -219,7 +219,9 @@ figure {
     0 0 0 1px #26355016,
     0 0 0 9px #ffffff73;
 }
+.screen picture,
 .screen img {
+  display: block;
   border-radius: inherit;
 }
 .screen::before {
@@ -339,7 +341,7 @@ h2 {
 .phone img {
   border-radius: 31px 31px 0 0;
 }
-.remote > div + div {
+.remote > .phone + div {
   padding-bottom: 52px;
 }
 .remote .eyebrow {
@@ -620,7 +622,7 @@ footer .brand {
     border-radius: 24px;
     padding: 30px 6% 0;
   }
-  .remote > div + div {
+  .remote > .phone + div {
     padding-bottom: 12px;
   }
   .phone {

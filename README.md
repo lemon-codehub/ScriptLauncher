@@ -9,7 +9,12 @@
   <a href="https://github.com/lemon-codehub/ScriptLauncher/issues">反馈问题</a>
 </p>
 
-![Script Launcher 彩色卡片与并行开发环境日志](docs/images/mygo-desktop.png)
+<a href="docs/images/mygo-desktop.png">
+  <picture>
+    <source media="(max-width: 600px)" srcset="docs/images/mygo-desktop-small.webp">
+    <img src="docs/images/mygo-desktop.webp" alt="Script Launcher 彩色卡片与并行开发环境日志">
+  </picture>
+</a>
 
 每天开工，点一下「启动开发环境」，前端和接口服务同时启动。准备发预览时，按一个快捷键，让测试、构建和部署依次执行。离开电脑，也能在手机上查看允许远程执行的任务。
 
@@ -39,11 +44,11 @@
 截图来自应用的真实界面，使用独立的演示数据。点击图片可查看原图。
 
 <table>
-<tr><td width="50%"><strong>串行工作流</strong><br>先测试，再构建，最后部署。各步骤复用现有入口。<br><a href="docs/images/mygo-editor.png"><img src="docs/images/mygo-editor.png" alt="工作流步骤编排及全局快捷键"></a></td>
-<td width="50%"><strong>深色列表与多标签日志</strong><br>一眼看清命令、运行状态和退出码，随时切换任务。<br><a href="docs/images/mygo-dark.png"><img src="docs/images/mygo-dark.png" alt="深色列表与测试结果"></a></td></tr>
+<tr><td width="50%"><strong>串行工作流</strong><br>先测试，再构建，最后部署。各步骤复用现有入口。<br><a href="docs/images/mygo-editor.png"><img src="docs/images/mygo-editor.webp" alt="工作流步骤编排及全局快捷键"></a></td>
+<td width="50%"><strong>深色列表与多标签日志</strong><br>一眼看清命令、运行状态和退出码，随时切换任务。<br><a href="docs/images/mygo-dark.png"><img src="docs/images/mygo-dark.webp" alt="深色列表与测试结果"></a></td></tr>
 </table>
 
-<img align="right" width="218" src="docs/images/remote.png" alt="手机远程控制台">
+<a href="docs/images/remote.png"><img align="right" width="218" src="docs/images/remote.webp" alt="手机远程控制台"></a>
 
 ### 手机也能控制电脑上的任务
 

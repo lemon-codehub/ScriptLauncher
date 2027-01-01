@@ -16,7 +16,7 @@
     <meta property="og:type" content="website" />
     <meta
       property="og:image"
-      content="https://lemon-codehub.github.io/ScriptLauncher/images/mygo-desktop.png"
+      content="https://lemon-codehub.github.io/ScriptLauncher/images/mygo-desktop.jpg"
     />
     <meta property="og:url" content="https://lemon-codehub.github.io/ScriptLauncher/" />
     <meta property="og:description" content="把脚本整理成卡片，在桌面组合工作流，用手机查看运行进度。" />
@@ -149,14 +149,18 @@
           </div>
           <small>macOS 13+ &nbsp; · &nbsp; Windows 10 / 11 &nbsp; · &nbsp; MIT 开源协议</small>
           <figure>
-            <a href="images/mygo-desktop.png" class="screen" aria-label="打开桌面应用原图"
-              ><img
-                src="images/mygo-desktop.png"
-                alt="脚本卡片、工作流和实时执行日志"
-                width="2280"
-                height="1280"
-                fetchpriority="high"
-            /></a>
+            <a href="images/mygo-desktop.png" class="screen" aria-label="打开桌面应用原图">
+              <picture>
+                <source media="(max-width: 600px)" srcset="images/mygo-desktop-small.webp" />
+                <img
+                  src="images/mygo-desktop.webp"
+                  alt="脚本卡片、工作流和实时执行日志"
+                  width="1710"
+                  height="960"
+                  fetchpriority="high"
+                />
+              </picture>
+            </a>
             <figcaption>脚本在你的电脑上执行，配置保存在本机，无需注册。</figcaption>
           </figure>
         </div>
@@ -188,21 +192,21 @@
           </div>
           <div class="preview" id="preview">
             <a href="images/mygo-editor.png"
-              ><img src="images/mygo-editor.png" alt="组合工作流" loading="lazy"
+              ><img src="images/mygo-editor.webp" alt="组合工作流" loading="lazy"
             /></a>
           </div>
         </div>
       </section>
       <section id="remote" class="wrap remote">
-        <div class="phone">
+        <a class="phone" href="images/remote.png" aria-label="打开手机远程控制台原图">
           <img
-            src="images/remote.png"
-            width="824"
-            height="1760"
+            src="images/remote.webp"
+            width="515"
+            height="1100"
             alt="手机浏览器中的远程脚本卡片"
             loading="lazy"
           />
-        </div>
+        </a>
         <div>
           <div class="eyebrow">
             <svg aria-hidden="true" class="icon"><use href="#i-Smartphone" /></svg> 远程控制台
